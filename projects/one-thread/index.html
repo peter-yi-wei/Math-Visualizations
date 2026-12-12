@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>One Thread — Mathematics in Motion</title>
+  <meta name="description" content="Each tile holds two quarter-circles. Turn a tile to join two loops or split one in two. The longest loop appears in copper. Can you make a single loop through the whole print?">
+  <link rel="icon" href="../../mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../studies.css">
+  <script>
+    try {
+      if (localStorage.getItem('motion-theme') === 'dark') document.documentElement.dataset.theme = 'dark';
+    } catch {}
+  </script>
+<link rel="stylesheet" href="../collection.css">
+</head>
+<body>
+<a class="collection-link" href="../../#collection"><span aria-hidden="true">←</span> Mathematics in Motion</a>
+<main>
+  <h1>One Thread</h1>
+  <p class="description">Each tile holds two quarter-circles. Turn a tile to join two loops or split one in two. The longest loop appears in copper. Can you make a single loop through the whole print?</p>
+<div id="threadcut-art" role="group" aria-label="A reversible woodblock print of connected quarter-circles">
+  <svg class="cut" role="group" tabindex="0" aria-label="An interlocking print. Select a square with the arrow keys and press Enter or Space to turn its arcs. You can also click a square. The longest loop is copper."></svg>
+  <div class="viz-row">
+    <span class="count tabular-nums" aria-live="polite"></span>
+    <button type="button" class="btn btn-primary" data-join>Join two loops</button>
+    <button type="button" class="btn" data-trace>Trace longest</button>
+    <button type="button" class="btn" data-new>New print</button>
+  </div>
+</div>
+</main>
+<script src="loops.js"></script>
+<script>
+(()=>{
+ const root=document.getElementById('threadcut-art'), q=s=>root.querySelector(s), svg=q('.cut');
+ const { W, H, N, random, build, fresh } = threadPrint();
+ const join=q('[data-join]'), trace=q('[data-trace]'), count=q('.count');
+ const ns='http://www.w3.org/2000/svg';
+ let bits, info, marker, motion, tracing=false;
+ function make(name,attrs){
+   let el=document.createElementNS(ns,name);
+   for(const [k,v] of Object.entries(attrs))el.setAttribute(k,v);
+   svg.appendChild(el);return el
+ }
+ function finish(){if(motion)motion.cancel();motion=null;tracing=false;trace.textContent='Trace longest';svg.querySelectorAll('[data-light]').forEach(el=>el.remove())}
+ function draw(){
+   finish();info=build(bits);svg.replaceChildren();
+   svg.setAttribute('viewBox','-.81 -.81 '+(W+1.62)+' '+(H+1.62));
+   for(const [i,l] of info.loops.entries()){
+     const ink=i?'var(--indigo)':'var(--clay)';
+     for(const [w,stroke] of [[.476,ink],[.419,'var(--paper)'],[.357,ink],[.19,'var(--paper)'],[.139,ink],[.054,'var(--paper)']]){
+       make('path',{d:l.path,fill:'none',stroke,'stroke-width':w,'stroke-linejoin':'round'})
+     }
+     make('path',{d:l.path,fill:'none',stroke:ink,'stroke-width':.037,'stroke-linecap':'round','stroke-dasharray':'.002 .096175'})
+   }
+   marker=make('rect',{class:'marker',width:1,height:1,rx:.06,visibility:'hidden'});
+   count.textContent=info.loops.length+(info.loops.length===1?' closed loop':' closed loops');
+   join.textContent=info.loops.length===1?'Split the loop':'Join two loops';
+ }
+ function hit(e){
+   const p=new DOMPoint(e.clientX,e.clientY).matrixTransform(svg.getScreenCTM().inverse());
+   return [Math.max(0,Math.min(W-1,Math.floor(p.x))),Math.max(0,Math.min(H-1,Math.floor(p.y)))]
+ }
+ let column=0,row=0;
+ function point(x,y){column=x;row=y;marker.setAttribute('x',x);marker.setAttribute('y',y);marker.setAttribute('visibility','visible')}
+ function flip(i){bits[i]=1-bits[i];draw();point(i%W,Math.floor(i/W))}
+ svg.addEventListener('focus',()=>point(column,row));
+ svg.addEventListener('blur',()=>marker.setAttribute('visibility','hidden'));
+ svg.addEventListener('keydown',e=>{
+   if(e.key==='ArrowLeft')column=(column+W-1)%W;
+   else if(e.key==='ArrowRight')column=(column+1)%W;
+   else if(e.key==='ArrowUp')row=(row+H-1)%H;
+   else if(e.key==='ArrowDown')row=(row+1)%H;
+   else if(e.key===' '||e.key==='Enter')flip(row*W+column);
+   else return;
+   e.preventDefault();point(column,row);
+ });
+ svg.addEventListener('pointermove',e=>point(...hit(e)));
+ svg.addEventListener('pointerleave',()=>marker.setAttribute('visibility','hidden'));
+ svg.addEventListener('click',e=>{let [x,y]=hit(e);flip(y*W+x)});
+ join.onclick=()=>{let a=info.choices;flip(a.length?a[Math.floor(random()*a.length)]:Math.floor(random()*N))};
+ q('[data-new]').onclick=()=>{bits=fresh();draw()};
+ trace.onclick=()=>{
+   if(tracing){finish();return}
+   tracing=true;trace.textContent='End trace';
+   const l=info.loops[0];
+   const line=make('path',{d:l.path,'data-light':'',fill:'none',stroke:'var(--foreground)','stroke-width':.073,'stroke-linecap':'round',pathLength:1});
+   if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+   line.setAttribute('stroke-dasharray','1 1');
+   motion=line.animate([{strokeDashoffset:1},{strokeDashoffset:0}],{duration:Math.max(2300,45*l.length),easing:'linear',fill:'forwards'});
+ };
+ bits=fresh();
+ draw();
+})();
+</script>
+</body>
+</html>

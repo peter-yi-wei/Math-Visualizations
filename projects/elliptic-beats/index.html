@@ -1,0 +1,872 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Elliptic Beats</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--panel:#181923;--ink:#efeff8;--lav:#c0afff;--muted:#bcbad0;--line:#383846;--accent:var(--lav);--math:"Iowan Old Style","Palatino Linotype",Georgia,serif}
+body{font:15px/1.42 -apple-system,system-ui,sans-serif;margin:0;color:var(--ink);background:#101116}
+main{margin:auto;max-width:1040px;background:radial-gradient(ellipse at 49% 30%,#24213977,transparent 66%),#101116;border-radius:16px;border:1px solid #2d2d3a;overflow:hidden}
+button,select,input{font:inherit;color:inherit;accent-color:var(--accent)}
+button,select,input:not([type=range]){border:1px solid var(--line);border-radius:9px;background:#21222d;color:#eedfff;padding:8px 12px;min-height:38px;min-width:0;font-size:14px}
+select,button{cursor:pointer}button:hover{background:#343440}button:disabled{opacity:.5}
+button[aria-pressed=true]{background:#b7a0fa22;border-color:#baacfd66;color:var(--accent)}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid #ffe3a0;outline-offset:2px}
+h1,h2,p{margin:0}h1{font:normal 27px var(--math);letter-spacing:-.9px}h2{font:normal 23px var(--math);margin-bottom:14px}
+section,header,nav,footer{padding:14px clamp(12px,3vw,30px)}
+header,nav,.row,.projection,.strip,footer,.between{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header,nav,footer,.between,.projection{justify-content:space-between}
+header{border-bottom:1px solid var(--line);background:#16171e}
+#flower{width:33px;color:var(--lav)}
+#save{background:#eeebff;color:#181629;font-weight:600}
+#save:hover{background:white}
+nav{padding-bottom:0;gap:8px}
+#curvePick{font:18px var(--math);max-width:100%}
+#graphs{display:grid;grid-template-columns:1fr 1fr;align-items:center;padding:4px 1%;background-image:radial-gradient(#9996c41f .7px,transparent .9px);background-size:20px 20px}
+.graph{text-align:center;min-width:0}
+.graphLabel{color:var(--muted);margin-top:10px;line-height:1.35;font-size:14px}
+svg{display:block;overflow:visible}
+#plot,#clock{width:100%;margin:0 auto;max-height:408px;aspect-ratio:1}
+#plot .axis,#plot .origin{font:italic 18px var(--math);fill:#a9a5c2}
+.rp,.beat{cursor:pointer}
+#plot .pLabel,#clock .linkK{font:500 20px var(--math);dominant-baseline:central;text-anchor:middle;fill:#ddd5ff;stroke:#161620;stroke-width:5px;paint-order:stroke}
+#clock .linkK{font-size:27px;pointer-events:none}#clock .origin{font-style:italic;fill:#b7b7c9}
+#plot .rp.chosen .pLabel,#plot .chosen.origin,#clock .linkK.chosen{fill:#ffcf80;font-weight:600}
+#plot .rp.chosen circle:not(:last-child),#plot .rp:hover circle:not(:last-child){fill:#ffcf80;stroke:#ffe5a0}
+#plot .rp.chosen circle:first-child{opacity:.35}#tracer{filter:drop-shadow(0 0 7px #fdc47d77)}
+.beat:hover .tap,.beat:focus .tap{fill:#e1d9ff33;stroke:#d5cbff}
+#connection{padding-top:0;padding-bottom:12px}
+.projection{gap:8px;padding:11px 15px;background:#1e1e29;border:1px solid #373647;border-radius:12px;flex-wrap:nowrap}
+#which{font:19px/1.4 var(--math);color:#ffd899;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+#turn,.small{color:var(--muted);font-size:14px;font-variant-numeric:tabular-nums}
+#advance{white-space:nowrap;background:#ffd59915;border-color:#ffcf8055;color:#ffd899}
+.explain{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:0 8px;color:#c7c5da;margin-top:8px;font-size:14px}
+.link{color:var(--accent);background:none;padding:2px 3px;min-height:24px;border:none;text-decoration:underline;text-underline-offset:3px}
+footer{border-block:1px solid #343542;background:#1e1f29;justify-content:flex-start;gap:12px;position:sticky;bottom:0;z-index:2}
+#play{color:#16151d;background:#c1afff;font-weight:650;min-width:88px;border-color:transparent;border-radius:50px}
+#play:hover{background:#d8cbff}
+#seek{flex:1;min-width:50px;width:14%;margin:0}
+#time{font-size:13px;font-variant-numeric:tabular-nums;min-width:45px}
+#controls{display:grid;grid-template-columns:1fr 1fr;gap:12px 22px;background:#171820}
+#controls .unit{display:flex;justify-content:space-between;align-items:center;gap:8px;min-width:0}
+.unit>select{width:59%;max-width:100%;text-overflow:ellipsis}.unit input[type=range]{min-width:45px;width:43%}
+.full{grid-column:1/-1}
+#stepsLine{font-size:14px;color:#c7c6d4}
+#stepsLine input{flex:1}
+#controls .row{gap:8px}
+#message:empty{display:none}#message{color:#f8c98b;font-size:14px}
+#status{font-size:13px;color:#bab7ce}
+dialog{position:fixed;color:var(--ink);background:#1c1d29;border:1px solid #444456;border-radius:18px;max-width:min(94%,650px);width:100%;max-height:90vh;padding:20px;box-shadow:0 20px 100px #0006}
+dialog::backdrop{background:#090911bb;backdrop-filter:blur(4px)}
+#content{color:#d2cee0;line-height:1.55;overflow-wrap:anywhere}
+#content p+p,#content details{margin-top:14px}#content summary{color:var(--lav);cursor:pointer}
+#close{position:sticky;float:right;top:0}
+.proofEq{border-radius:10px;background:#2b283c;color:#f4edff;padding:14px;font:18px/1.6 var(--math);margin-top:14px}
+#coeff{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:15px}
+#coeff label,#coeff input{width:100%;min-width:0}
+table{border-collapse:collapse;width:100%;font-size:14px;table-layout:fixed;text-align:left}
+th,td{border-bottom:1px solid var(--line);padding:8px 3px;vertical-align:top}th:first-child{width:10%}th:nth-child(2){width:42%}
+table details{margin:0!important}
+#hint{color:var(--muted);font-size:14px;padding:10px 15px;text-align:center}
+#graphs.manual{grid-template-columns:1fr}#graphs.manual .graph:first-child{display:none}
+[hidden]{display:none!important}
+#notebar{padding:2px clamp(12px,3vw,30px) 14px}
+#notebar .between{margin-bottom:7px;gap:4px}
+#notebar .link{text-decoration:none;font:17px var(--math);color:#d1c0ff;display:inline-flex;align-items:center;gap:6px;padding:0}
+#notebar .link:hover{color:#fff}
+#notebar .link i{font:italic 13px Georgia;border-radius:50%;border:1px solid #9589ae;width:16px;height:16px;display:inline-flex;align-items:center;justify-content:center}
+#reading{font:500 14px/1.4 -apple-system,system-ui,sans-serif;font-variant-numeric:tabular-nums;color:#ffda98}
+#keys{display:flex;gap:5px;position:relative;overflow-x:auto;scrollbar-width:thin;scrollbar-color:#55516d transparent}
+#keys:empty{display:none}.pitchKey{flex:1 0 auto;display:grid;gap:1px;justify-items:center;padding:5px 9px;line-height:1.3;min-width:63px;background:#1d1d2c;border-color:#37354b;letter-spacing:-.05px}
+.pitchKey b{font-size:14px;font-variant-numeric:tabular-nums;font-weight:550}
+.pitchKey span{font-size:13px;color:#b9b5cc}
+.pitchKey:hover{border-color:#d9c8ff}.pitchKey:focus-visible{outline-offset:-3px}
+.pitchKey.sounding{background:#ffcf8016;border-color:#ffcf8090;color:#ffda98}
+.pitchKey.sounding span{color:inherit}#keysHint{font-size:13px;color:var(--muted);margin:5px 0 0}
+#controls .voiceLine{grid-column:1/-1}
+#controls .voiceLine select{width:calc(50% - 11px)}
+#pointset{width:100px}
+td .Hz{display:block;color:#c2b1ff;font-variant-numeric:tabular-nums;font-size:13px}
+th:first-child{width:10%}th:nth-child(2){width:36%}th:nth-child(3){width:21%}
+@media(max-width:600px){#notebar{padding:0 12px 10px}#reading{font-size:13px}#notebar .link{font-size:16px}.pitchKey{min-width:57px;padding:5px 6px}.pitchKey b{font-size:13px}#controls .voiceLine select{width:59%}}
+@media(max-width:400px){#reading{font-size:12px}.pitchKey{min-width:54px}#notebar .link{font-size:15px}#notebar .between{margin-bottom:5px}}
+@media(max-width:600px){header,nav,section,footer{padding:11px 12px}h1{font-size:23px}#flower{width:28px}#plot .pLabel,#plot .origin{font-size:25px}#clock .linkK{font-size:36px}#controls{grid-template-columns:1fr;gap:10px}#which{font-size:17px}#turn,.explain{font-size:13px}footer{gap:6px}#play{min-width:65px}button,select,input:not([type=range]){padding:7px 9px}#curvePick{font-size:16px;max-width:205px}.row{gap:6px}#graphs{padding:6px 1%}#time{min-width:35px}#seek{min-width:20px}#graphEq{font-size:14px}nav{justify-content:space-between}#bars{max-width:99px}.projection{padding:9px}#stepsLine input{max-width:calc(100% - 83px)}}
+@media(max-width:395px){#time{display:none}nav{justify-content:center}#save{font-size:13px}.explain{margin-top:7px}dialog{padding:14px}#clock .linkK{font-size:38px}}
+#composer{padding-block:11px;background:#191a24;border-top:1px solid #343440}
+#composer label{color:#edeaf9;font-weight:500}
+#order{background:#2b293e;border-color:#494361;color:#e2d8ff;font-weight:550}
+#theory{font-size:14px;text-decoration:underline;text-underline-offset:4px}
+#roll{position:relative;height:74px;margin:11px 0 6px;background:#11121b;border:1px solid #393949;border-radius:9px;overflow:hidden}
+#stripes,#phraseNotes{position:absolute;inset:0}
+#stripes{display:grid;grid-template-columns:repeat(16,1fr)}
+#stripes span{border-left:1px solid #252637;background:#11121c}
+#stripes span:nth-child(4n+1){background:#1b1d2c;border-left:1px solid #464459}
+#stripes span:first-child{border-left:none}
+.tick{position:absolute;overflow:hidden;border:0;min-height:0;height:16px;min-width:0;background:#b7a9f8;color:#171529;padding:0;border-radius:4px;font:600 12px/1 -apple-system,system-ui,sans-serif;white-space:nowrap}
+.tick:hover{background:#ded3ff}
+.tick.lit{background:#ffcf80;box-shadow:0 0 15px #ffb35645;color:#221b10}
+.tick:focus-visible{outline:1px solid #fff;outline-offset:1px}
+#position{display:block;position:absolute;top:0;bottom:0;width:2px;background:#ffe4b6;pointer-events:none}
+.subline{color:#bdbbd1;font-variant-numeric:tabular-nums;font-size:13px;letter-spacing:.1px}
+#part{color:#e6dcff;font-weight:500}
+#controls .row{flex-wrap:nowrap}
+#controls .unit:last-of-type{min-width:0}
+#notebar{padding-top:11px}
+#controls{border-top:1px solid var(--line)}
+#plot,#clock{max-height:clamp(270px,39vh,390px)}
+#graphs.manual #clock{max-height:420px}
+#controls #stepsLine{flex-wrap:wrap}
+#stepsLine input{min-width:120px}
+#graphs{padding-block:0}
+@media(max-width:600px){#roll{height:70px;margin-top:8px}#composer .row label{display:none}#composer{padding-block:9px}#composer .between{gap:5px}#order,#theory{font-size:13px}#part,#meter{font-size:12px}.tick{font-size:11px}#plot,#clock{max-height:290px}}
+@media(max-width:349px){#composer .between{justify-content:center}#meter{display:none}}
+</style><link rel="stylesheet" href="../collection.css">
+<link rel="icon" href="../../mark.svg" type="image/svg+xml">
+<meta name="description" content="Hear the multiples of a rational point on an elliptic curve as pitches on a period circle.">
+</head><body>
+<a class="collection-link" href="../../#collection"><span aria-hidden="true">←</span> Mathematics in Motion</a>
+<main>
+<header><div class="row"><svg id="flower" viewBox="-23 -23 46 46" aria-hidden="true"></svg><h1>Elliptic <em>Beats</em></h1></div><button id="save">Export WAV</button></header>
+<nav><div class="row"><select id="curvePick" aria-label="Example curve"></select><button id="edit">Edit</button></div><div class="row"><button id="curve" aria-pressed="true">Curve</button><button id="manual" aria-pressed="false">Point set</button></div></nav>
+<div id="graphs">
+<div class="graph"><div id="graphEq" class="graphLabel"></div><svg id="plot" viewBox="0 0 420 420" aria-label="Real elliptic curve"></svg></div>
+<div class="graph"><div id="clockLabel" class="graphLabel">Period circle</div><svg id="clock" viewBox="-300 -300 600 600" aria-label="Rhythm circle"></svg></div>
+</div>
+<section id="connection"><div class="projection"><div><div id="which"></div><div id="turn"></div></div><button id="advance">Add P</button></div><div class="explain"><span id="explainLine"></span><button class="link" id="why">Why a circle?</button></div></section>
+<div id="hint" hidden>Tap any step to add or remove a note. Pitch rises clockwise from A3. Choose Curve to restore the rational points.</div>
+<section id="composer" aria-label="Melody and rhythm">
+  <div class="between"><div class="row"><label for="order">Arrangement</label><select id="order"><option value="melody">Melody · 3 + 3 + 2</option><option value="straight">Straight pulse</option><option value="orbit">Clockwise</option></select></div>
+  <button id="theory" class="link">How it’s composed</button></div>
+  <div id="roll" aria-label="One bar of music in four beats">
+   <div id="stripes"></div>
+   <div id="phraseNotes"></div>
+   <span id="position"></span>
+  </div>
+  <div class="between subline"><span id="part"></span><span id="meter">4/4 · 96 BPM</span></div>
+</section>
+<footer><button id="play">▶ Play</button><button id="loop" aria-pressed="false">Loop</button><input id="seek" type="range" aria-label="Timeline" min="0" max="20" step=".01" value="0"><span id="time">0:00</span><select id="bars" aria-label="Duration"><option value="1">2.5 sec</option><option value="2">5 sec</option><option value="4">10 sec</option><option selected value="8">20 sec</option><option value="12">30 sec</option><option value="16">40 sec</option><option value="24">1 min</option><option value="48">2 min</option></select></footer>
+<div id="notebar">
+ <div class="between"><button class="link" id="pitchRule" aria-label="How the angle sets pitch"><span>220 × 2<sup>θ</sup> Hz</span><i>i</i></button><output id="reading"></output></div>
+ <div id="keys" role="group" aria-label="Play individual pitches in clockwise order"></div>
+ <p id="keysHint">One turn spans one octave. Tap a frequency to hear it.</p>
+</div>
+
+<section id="controls">
+<div class="unit curveOnly"><label for="count">Multiples</label><input id="count" type="range" min="1" max="16" step="1" value="7"><output id="qty">7</output></div>
+<div class="unit curveOnly"><label for="timing">Placement</label><select id="timing"><option value="free">Curve angles</option><option value="grid">Snap to grid</option></select></div>
+
+<div class="unit"><label for="grid">Steps</label><select id="grid"></select></div>
+<form id="stepsLine" class="full row" hidden><input id="pointset" aria-label="Step numbers separated by commas" placeholder="0, 1, 4, 6"><button>Apply</button><button type="button" id="square">Squares mod n</button><button type="button" id="prime">Prime steps</button><button type="button" id="clear">Clear</button></form>
+<div class="unit"><label for="instrument">Voice</label><select id="instrument"><option>Plucked strings</option><option>Glass bells</option><option>Marimba</option><option>Electric piano</option><option>Soft synth</option></select></div>
+<div class="unit"><span>Backing</span><div class="row"><button id="drums" aria-pressed="true">Drums</button><button id="bass" aria-pressed="true">Bass</button></div></div>
+<div class="between full"><button id="table" class="curveOnly link">View rational points</button><span id="status">96 BPM</span></div><div class="full" id="message" role="status"></div>
+</section>
+<dialog id="modal"><button id="close">Close</button><h2 id="title"></h2><div id="content"></div></dialog>
+</main><script>const examples=[{"a":-1,"b":1,"x":1,"y":1,"count":7},{"a":0,"b":-2,"x":3,"y":5,"count":7},{"a":-5,"b":3,"x":2,"y":1,"count":7},{"a":-6,"b":0,"x":3,"y":3,"count":7},{"a":-4,"b":1,"x":0,"y":-1,"count":7},{"a":0,"b":1,"x":2,"y":3,"count":7},{"a":-1,"b":0,"x":1,"y":0,"count":7},{"a":-25,"b":0,"x":"25/4","y":"75/8","count":7},{"a":"-16/3","b":"304/27","x":"-4/3","y":4,"count":7}];
+</script>
+<script src="ec.js"></script>
+<script>
+const BASE_HZ=220;
+const pitchNames=['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'];
+function pitchAt(step,n){
+ const turn=step/n;
+ // R/Z -> positive frequencies modulo multiplication by an octave.
+ // Use the half-open octave [220,440) with O at the top.
+ const hz=BASE_HZ*2**turn, semis=57+12*turn, key=Math.round(semis);
+ const cents=Math.round(1000*(semis-key))/10;
+ const label=pitchNames[key%12]+(Math.floor(key/12)-1);
+ return {turn,hz,label,name:label+(cents===0?'':(cents>0?' +':' −')+Math.abs(cents)+'¢')};
+}
+function pitchExplanation(){
+ const d=rendered[0],root=d.ec?.alpha;
+ const r=2**(1/s.n);
+ show('One turn, one octave',`<p>Measure the clockwise fraction of a turn <i>θ</i> from the top. Each distinct position gets its own frequency in the octave from A3 up to A4.</p>
+ <div class="proofEq">f(θ) = 220 × 2<sup>θ</sup> Hz, &nbsp;0 ≤ θ &lt; 1</div>
+ <p>At the top, A3 is 220 Hz. Halfway around, D♯4 is 220√2 ≈ 311.13 Hz. A full turn doubles the frequency, so we wrap back to A3 at the same point.</p>
+ <p>With ${s.n} equal steps, neighbors have a frequency ratio of 2<sup>1/${s.n}</sup> ≈ ${r.toFixed(5)}. ${s.n===12?'That is one semitone.':'Each step spans '+(1200/s.n).toFixed(2)+' cents.'} A cent is one hundredth of a semitone.</p>
+ ${d.ec?`<p><b>For this curve</b>, θ(P) ≈ ${root.toFixed(6)}. With unsnapped angles, adding P multiplies the frequency by 2<sup>θ(P)</sup> ≈ ${(2**root).toFixed(6)}. Whenever the result reaches 440 Hz, divide it by two to stay inside the octave.</p><p>${d.free?'The pitch uses the computed angle directly.':'Snap to grid rounds each angle before computing the pitch and, in Clockwise mode, the timing.'} Multiples at the same circle position share one note.</p>`:''}
+ <p>Tap any frequency to hear it alone. The note names show the nearest piano key and the offset in cents. The sound uses the unrounded frequency.</p>`);
+}
+let tiles=[],lastTile=-1,solo=null;
+function prettyHz(p){return p.hz.toFixed(p.decimals??2)}
+function paintNotes(d){
+ const box=$('keys');lastTile=-1;box.replaceChildren();
+ tiles=d.notes.map((p,j)=>{
+  const btn=document.createElement('button');
+  const k=d.ec?.points.find(t=>t.step===p.step)?.k;
+  const tag=k?kn(k):'Step '+Number(p.step.toFixed(3));
+  btn.className='pitchKey';btn.type='button';
+  btn.innerHTML=`<span>${tag}</span><b>${prettyHz(p)}</b>`;
+  btn.title=tag+' · '+p.name+' · '+prettyHz(p)+' Hz';
+  btn.setAttribute('aria-label','Hear '+btn.title);
+  btn.onclick=()=>{
+    if(playing)stopAt(time());
+    if(k)showMultiple(k);else lightManual(p.step);
+    audition(p);
+  };
+  box.appendChild(btn);return btn;
+ });
+ if(!tiles.length)$('reading').textContent='Select a step to hear its pitch';
+ else if(!d.ec)highlight(d.notes[0].step);
+}
+function highlight(step){
+ const notes=rendered[0].notes,i=notes.findIndex(t=>t.step===step);
+ if(i<0||i===lastTile)return;
+ if(tiles[lastTile])tiles[lastTile].classList.remove('sounding');
+ lastTile=i;const button=tiles[i],note=notes[i];if(!button)return;
+ button.classList.add('sounding');
+ $('reading').textContent=note.name+'  ·  '+prettyHz(note)+' Hz';
+ const row=$('keys');
+ if(button.offsetLeft<row.scrollLeft||button.offsetLeft+button.offsetWidth>row.scrollLeft+row.clientWidth)row.scrollLeft=button.offsetLeft-(row.clientWidth-button.offsetWidth)/2;
+}
+function lightManual(v){
+ const el=$('lit');if(!el)return;
+ el.setAttribute('visibility',v===undefined?'hidden':'visible');
+ if(v!==undefined){el.setAttribute('transform',`translate(${coord(v)})`);highlight(v)}
+}
+function hush(){
+ if(!solo)return;
+ const {gain,voice}=solo;solo=null;
+ gain.gain.setTargetAtTime(0,context.currentTime,.005);
+ voice.stop(context.currentTime+.025);
+}
+function audition(note){
+ if(!note)return;
+ try{
+  context=context||new(window.AudioContext||window.webkitAudioContext)();
+  const unlock=context.resume();
+  unlock.catch(()=>message('Please enable audio in this browser.'));
+  hush();
+  const data=timbre($('instrument').value,note.hz),buf=context.createBuffer(1,data.length,rate);
+  buf.copyToChannel(data,0);
+  const voice=context.createBufferSource(),gain=context.createGain();
+  voice.buffer=buf;voice.connect(gain);gain.connect(context.destination);
+  const at=context.currentTime+.006;
+  gain.gain.value=.45;gain.gain.setTargetAtTime(0,at+.65,.09);
+  voice.onended=()=>{if(solo?.voice===voice)solo=null;voice.disconnect();gain.disconnect()};
+  solo={voice,gain};voice.start(at);
+ }catch(e){message('Audio preview is unavailable in this browser.')}
+}
+function hearMultiple(k,animate=false){
+ if(playing)stopAt(time());
+ const d=rendered[0],pos=d.ec.points[k-1].step;
+ showMultiple(k,animate);
+ audition(d.notes.find(n=>n.step===pos));
+}
+
+let focusK=1,lastVoice='',adding=0;
+const gold='#ffcf80';
+function linkLabels(d){
+ let markup='<g id="multiples">',used=[];
+ const n=s.n;
+ for(const p of d.ec.points){
+   if(used.some(v=>Math.abs(v-p.step)/n<.054||Math.abs(v-p.step)/n>.946))continue;
+   used.push(p.step);
+   const [x,y]=coord(p.step,275);
+   markup+=`<text x="${x}" y="${y}" class="linkK" data-link="${p.k}">${p.infinity?'O':kn(p.k)}</text>`;
+ }
+ if(!used.some(v=>Math.min(v,n-v)<.048*n))markup+='<text x="0" y="-275" class="linkK origin">O</text>';
+ markup+='</g><g pointer-events="none" id="tracer"><circle r="25" stroke="#ffcd78" stroke-width="3" fill="#ffcd782d"/><circle r="13" fill="#ffcf80" stroke="#ffe8b1" stroke-width="2"/></g>';
+ return markup;
+}
+function plotCurve(d){
+ const a=EC.parse(d.curve.a),b=EC.parse(d.curve.b),roots=d.ec.roots,r=roots.at(-1);
+ $('graphEq').textContent=eq(d.curve);
+ $('clockLabel').textContent=d.free?'Real period circle':s.n+'-step circle';
+ const sc=Math.max(.0001,...roots.map(Math.abs),Math.sqrt(Math.abs(a)),Math.cbrt(Math.abs(b)));
+ const ax=.53*sc,ay=.61*sc**1.5;
+ const f=x=>Math.sqrt(Math.max(0,x*x*x+a*x+b));
+ let finite=d.ec.points.filter(t=>!t.infinity).map(p=>({...p,u:approx(p.x),v:approx(p.y)}));
+ const high=Math.max(2.2*sc, ...finite.map(p=>p.u));
+ const q=Math.asinh(high/ax)+.21,lo=Math.min(Math.asinh(roots[0]/ax)-.32,-.45);
+ const end=ax*Math.sinh(q);
+ const scaleY=Math.asinh(Math.max(f(end),f(-Math.sqrt(Math.max(0,-a/3))))/ay);
+ const X=x=>26+354*(Math.asinh(x/ax)-lo)/(q-lo),Y=y=>210-168*Math.asinh(y/ay)/scaleY;
+ const col=colors[s.active];
+ let graph='';
+ for(let i=0;i<13;i++){
+   let x=24+30*i;
+   graph+=line([x,30],[x,390],'#9b9bbd',1,.1)+line([24,x+6],[384,x+6],'#9b9bbd',1,.1);
+ }
+ graph+=line([18,210],[397,210],'#b2adc9',1.3,.44)+line([X(0),20],[X(0),400],'#b2adc9',1.3,.44);
+ graph+=`<text class="axis" x="399" y="202">x</text><text class="axis" x="${X(0)+10}" y="26">y</text>`;
+ function drawPath(u,v,oval){
+  const pts=[];
+  for(let k=0;k<=360;k++){
+   const t=k/360;
+   const x=oval?u+(v-u)*Math.sin(.5*Math.PI*t)**2:ax*Math.sinh(Math.asinh(u/ax)+(q-Math.asinh(u/ax))*t*t);
+   const y=k===0||oval&&k===360?0:f(x);pts.push([+X(x).toFixed(3),+Y(y).toFixed(3)]);
+  }
+  const path=pts.slice().reverse().map(([x,y])=>[x,420-y]).concat(pts);
+  return `<path d="M${path.join('L')}${oval?'Z':''}" fill="${oval?col:'none'}" fill-opacity=".05" stroke="${col}" stroke-linejoin="round" stroke-width="3.1"/>`;
+ }
+ if(roots.length>1)graph+=drawPath(roots[0],roots[1],true);
+ graph+=drawPath(r,end,false);
+ const ends=[Y(f(end)),Y(-f(end))];
+ for(const [j,ty] of ends.entries()){
+   const shift=j?16:-16;
+   graph+=`<path d="M380 ${ty}l18 ${shift*.55}" stroke="${col}" stroke-width="2" stroke-dasharray="3 4"/><text class="origin" x="401" y="${ty+shift+5}">O</text>`;
+ }
+ const cloud=finite.map(p=>({k:p.k,x:X(p.u),y:Y(p.v)})),labels=[],seen=[];
+ for(const p of cloud){
+   if(seen.some(q=>Math.hypot(p.x-q.x,p.y-q.y)<.001))continue;
+   seen.push(p);
+   const ydir=p.y<=210?-1:1;
+   const options=[[-21,23*ydir],[19,23*ydir],[-30,0],[31,0],[0,32*ydir],[21,-23*ydir],[-19,-23*ydir],[0,-32*ydir]];
+   const choice=options.map(([x,y])=>[x+p.x,y+p.y]).find(([x,y])=>x>16&&x<398&&y>15&&y<408&&labels.every(t=>Math.abs(x-t[0])>38||Math.abs(y-t[1])>25)&&cloud.every(t=>Math.hypot(x-t.x,y-t.y)>23));
+   let lab='';
+   if(choice){labels.push(choice);lab=`<text x="${choice[0]}" y="${choice[1]}" class="pLabel">${kn(p.k)}</text>`}
+   graph+=`<g class="rp" tabindex="0" role="button" aria-label="Locate ${kn(p.k)}" data-link="${p.k}">${lab}<g transform="translate(${p.x},${p.y})">${circle(14,col,'none',0,.15)+circle(7,col,'#201d32',1.8)+circle(16,'transparent')}</g></g>`;
+ }
+ $('plot').innerHTML=graph;
+ for(const el of $('plot').querySelectorAll('.rp')){
+  el.onpointerenter=el.onfocus=()=>{if(!playing)showMultiple(+el.dataset.link,false)};
+  el.onclick=()=>hearMultiple(+el.dataset.link);
+  el.onkeydown=e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();hearMultiple(+el.dataset.link)}};
+ }
+}
+function coordShort(p){
+ if(p.infinity)return 'O';
+ const str=prettyP(p);
+ if(str.length<=23)return str;
+ return '≈ ('+Number(approx(p.x).toPrecision(4))+', '+Number(approx(p.y).toPrecision(4))+')';
+}
+function showMultiple(k,animate=false){
+ const d=rendered[s.active];
+ if(!d?.ec||!$('tracer'))return;
+ const p=d.ec.points[k-1];if(!p)return;
+ const prev=d.ec.points[focusK-1];focusK=k;
+ const note=d.notes.find(z=>z.step===p.step);
+ const eq=coordShort(p);
+ $('which').textContent=kn(k)+(eq[0]==='≈'?' ':' = ')+eq;highlight(note.step);
+ $('turn').textContent=(k===1?'θ(P) ≈ ':k+' × '+d.ec.alpha.toFixed(4)+' ≈ ')+p.turn.toFixed(4)+' turns'+(k>1?' (mod 1)':'')+(!d.free?' · Step '+p.step:'');
+ $('advance').textContent=k===d.ec.points.length?'Restart at P':'Add P';
+ const first=d.ec.points.find(t=>t.step===p.step);
+ for(const el of document.querySelectorAll('[data-link]')){
+  const pt=d.ec.points[+el.dataset.link-1];
+  const mark=el.matches('.rp')?pt.x===p.x&&pt.y===p.y:+el.dataset.link===first.k;
+  el.classList.toggle('chosen',mark);
+ }
+ document.querySelectorAll('#plot .origin').forEach(o=>o.classList.toggle('chosen',p.infinity));
+ const tracer=$('tracer');
+ cancelAnimationFrame(adding);
+ const place=f=>tracer.setAttribute('transform',`translate(${coord(f*s.n)})`);
+ if(animate&&!reduced.matches&&prev&&k>1){
+   const start=performance.now(),distance=mod(p.step-prev.step,s.n)/s.n;
+   const walk=now=>{
+    const t=Math.min(1,(now-start)/560);
+    place(prev.step/s.n+distance*(1-Math.cos(t*Math.PI))/2);
+    if(t<1)adding=requestAnimationFrame(walk);
+   };
+   adding=requestAnimationFrame(walk);
+ }else place(p.step/s.n);
+}
+
+let drawnBar=-1,currentTick=null;
+function displayMeasure(i){
+ const d=rendered[0],plan=d.plan,m=plan.measures[i];
+ if(!m||drawnBar===i)return;
+ drawnBar=i;
+ const box=$('phraseNotes');box.replaceChildren();
+ $('part').textContent='Bar '+(i+1)+' / '+plan.bars+'  ·  '+m.part;
+ for(const e of m.events){
+  const pitch=d.notes[e.i],tag=d.ec?kn(d.ec.points.find(p=>p.step===pitch.step).k):pitch.label;
+  const button=document.createElement('button');
+  button.type='button';button.className='tick';button.style.left=(e.slot*6.25)+'%';
+  const width=Math.min(16-e.slot,Math.max(.13,e.len));
+  button.style.width=width*6.25+'%';button.style.bottom='calc('+(pitch.turn*70)+'% + 3px)';
+  if(width>=1.35||width>=.75&&box.clientWidth>730)button.textContent=tag;
+  button.title=tag+' · '+prettyHz(pitch)+' Hz';
+  button.setAttribute('aria-label','Play '+button.title);
+  button.onclick=()=>{
+   if(playing)stopAt(time());
+   if(d.ec)showMultiple(d.ec.points.find(p=>p.step===pitch.step).k);
+   else lightManual(pitch.step);
+   audition(pitch);lightTick(e);
+  };
+  box.appendChild(button);e.button=button;
+ }
+}
+function lightTick(e){
+ if(currentTick===e?.button)return;
+ if(currentTick)currentTick.classList.remove('lit');
+ currentTick=e?.button;
+ if(currentTick)currentTick.classList.add('lit');
+}
+function followPhrase(t,activate){
+ const d=rendered[0],plan=d.plan,q=t/2.5,idx=Math.min(plan.bars-1,Math.floor(q)),phase=q-idx;
+ displayMeasure(idx);
+ $('position').style.left=(100*phase)+'%';
+ const events=plan.measures[idx].events;
+ const slot=phase*16;
+ let e=null;
+ for(const item of events){if(item.slot>slot+1e-9)break;e=item}
+ lightTick(e&&slot<=e.slot+e.len?e:null);
+ const orbit=plan.mode==='orbit';
+ $('hand').setAttribute('visibility',orbit?'visible':'hidden');
+ if(orbit)$('hand').setAttribute('transform',`rotate(${phase*360})`);
+ if(!activate||!plan.events.length)return;
+ if(!e&&idx>0)e=plan.measures[idx-1].events.at(-1);
+ if(!e||lastVoice===e.beat)return;
+ const point=d.notes[e.i];
+ lastVoice=e.beat;
+ if(d.ec)showMultiple(d.ec.points.find(p=>p.step===point.step).k);
+ else lightManual(point.step);
+}
+function howComposed(){
+ const d=rendered[0],p=d.plan;
+ const tags=p.triad.map(i=>prettyHz(d.notes[i]));
+ const motif=p.measures[0].events.slice(0,4).map(e=>{
+  const pitch=d.notes[e.i];
+  return d.ec?kn(d.ec.points.find(q=>q.step===pitch.step).k):pitch.label;
+ }).join(' → ');
+ const text=p.home===-1?'Select points to write a melody.':new Set(tags).size===3?`The melody uses ${tags.join(', ')} Hz as reference pitches. The home note is <b>${tags[0]} Hz</b>.`:`With this selection there are fewer than three distinct target notes. The home note is <b>${tags[0]} Hz</b>.`;
+ show('How it’s composed',`<p><b>One pitch per position.</b> Each angle still gives a frequency of 220 × 2<sup>θ</sup> Hz. The arrangement changes when and in what order we play those frequencies.</p>
+ <div class="proofEq">3 + 3 + 2 = 8 sixteenth notes</div>
+ <p><b>Rhythm.</b> Place three attacks as evenly as possible in eight slots. The formula ⌈8k/3⌉ for k = 0, 1, 2 puts them at slots 0, 3 and 6. The gaps are 3, 3 and 2. This starts each phrase in Melody mode. The rest of the bar answers it. ${motif&&p.mode==='melody'?'Your first four notes are <b>'+motif+'</b>. ':''}Listen for the snare on beats two and four.</p>
+ <p><b>Home note.</b> For each possible root f, find the available pitches nearest 5f/4 and 3f/2, a major third and a perfect fifth. Pick the root with the smallest sum of squared tuning errors in cents. ${text} If two targets land on the same point, the melody can use a neighboring pitch. Every point keeps its own frequency, even between piano keys.</p>
+ <p><b>Shape.</b> In the eight-bar version, the opening phrase gets a reply, climbs higher, then settles on the home note. Longer arrangements vary the endings. On a short setting, some points may be left out.</p>
+ <p><b>Compare.</b> Straight pulse starts each bar with evenly spaced eighth notes. Clockwise plays all positions in angular order, using their angles for the timing. Turn off Bass to remove the chord accompaniment as well.</p>`);
+}
+function initLink(d){
+ if(!d.ec)return;
+ const alpha=d.ec.alpha;
+ $('explainLine').textContent=`The two ends meet at O. Adding P rotates the circle by ${(alpha*360).toFixed(2)}°.`;
+ $('advance').disabled=false;
+ $('advance').onclick=()=>{
+   if(playing)stopAt(time());
+   if(d.ec.points.length===1){mutate(()=>current().curve.count=2);hearMultiple(2,true);return}
+   hearMultiple(focusK%d.ec.points.length+1,true);
+ };
+ lastVoice='';showMultiple(1);
+ if(d.ec.points.length===1)$('advance').textContent='Add P';
+ $('why').onclick=()=>whyCircle(d);
+}
+function whyCircle(d){
+ const alpha=d.ec.alpha;
+ const two=EC.compute({...d.curve,count:2}).points[1];
+ show('Why a circle?',`<p class="formula">${eq(d.curve)} &nbsp; · &nbsp; P = ${prettyP(d.curve)}</p>
+ <p>Follow the lower end of the real curve from infinity to the rightmost point with y = 0. Continue along the upper branch back to infinity. In the projective curve both ends meet at <b>one point O</b>. This gives a closed loop.</p>
+ <p>On that loop we measure distance using the invariant differential dx/(2y). Divide by the full period to get a fraction of a turn. Choose the orientation in which the lower branch comes first. <b>Adding points adds their turns modulo 1.</b></p>
+ <div class="proofEq">θ(P) ≈ ${alpha.toFixed(6)}<br>θ(2P) ≡ 2θ(P) ≈ ${two.turn.toFixed(6)} &nbsp; (mod 1)<br>2P ${two.infinity?'= O':'= '+prettyP(two)}</div>
+ <p>Press <b>Add P</b> to step through the multiples in algebraic order. Press <b>Play</b> to hear the arrangement. Each circle position supplies a pitch. In Clockwise mode it also sets the note’s time in the bar. ${d.free?'The selected setting preserves the computed angles.':'The grid rounds each position to a nearby step.'}</p>
+ ${d.ec.components===2?'<p>This curve also has a second loop, the compact oval. For a point there, we add the leftmost real 2-torsion point first. This preserves addition but forgets which component the point came from. Two distinct points can then share a beat.</p>':''}
+ <p class="sub">The plot uses compressed axes (inverse hyperbolic sine) to keep large rational coordinates in view. Both O labels mark the same limit. The circle describes the identity component of the real group. The full complex Riemann surface is a torus.</p>
+ <details><summary>The integral and the pitch rule</summary><p>Write f(t) = t³ + at + b and let r be its largest real root. For y &lt; 0 we use θ(x,y) = I(x)/(2I(r)) with I(x) = ∫ₓ<sup>∞</sup> dt/√f(t). For y &gt; 0 we use 1 − θ(x,−y). At O and (r,0) we use 0 and ½.</p><p>The pitch is 220 × 2<sup>θ</sup> Hz. Melody mode uses the angle for pitch and a separate pattern for rhythm. Choose <b>Curve angles</b> to preserve the computed rotation.</p></details>`);
+}
+
+
+const $=id=>document.getElementById(id),on=(id,f)=>$(id).onclick=f;
+const TAU=2*Math.PI,colors=['#c5b2ff'],s={n:12,active:0},reduced=matchMedia('(prefers-reduced-motion: reduce)');
+const mod=(x,n)=>(x%n+n)%n,sign=t=>String(t).replace(/-/g,'−'),prettyP=p=>'('+sign(p.x)+', '+sign(p.y)+')',kn=k=>k===1?'P':k+'P';
+function eq(c){
+ const term=(z,suffix)=>EC.parse(z)===0?'':(EC.parse(z)<0?' − ':' + ')+(suffix&&Math.abs(EC.parse(z))===1?'':String(z).replace(/^[-−+]/,''))+suffix;
+ return 'y² = x³'+term(c.a,'x')+term(c.b,'');
+}
+function approx(q){
+ const parts=q.split('/');
+ const small=z=>{const u=z.replace('-','');return [Number(u.slice(0,14))*(z[0]==='-'?-1:1),Math.max(0,u.length-14)]};
+ const [x,n]=small(parts[0]),[y,m]=small(parts[1]||'1');return x/y*10**(n-m);
+}
+const coord=(i,r=231)=>[r*Math.sin(TAU*i/s.n),-r*Math.cos(TAU*i/s.n)];
+const line=(p,q,c,w,o=1)=>`<path d="M${p}L${q}" fill="none" stroke="${c}" stroke-width="${w}" opacity="${o}" stroke-linecap="round"/>`,circle=(r,fill,stroke='none',sw=1,o=1)=>`<circle r="${r}" fill="${fill}" stroke="${stroke}" stroke-width="${sw}" opacity="${o}"/>`;
+const setUnique=a=>[...new Set(a)].sort((a,b)=>a-b);
+let curve=examples[0],manual=null,rendered=[],playing=false,repeat=false,drums=true,bass=true,offset=0,started=0,src,context,anim,version=0,pcm=null;
+function current(){return {curve}}
+function mutate(fn){fn();$('count').value=curve.count;update()}
+function show(title,text){
+ $('title').textContent=title;$('content').innerHTML=text;$('modal').showModal();$('modal').scrollTop=0;
+}
+on('close',()=>$('modal').close());
+function message(s){$('message').textContent=s}
+function makeScore(){
+ const n=s.n,free=$('timing').value==='free';
+ const ec=manual===null?EC.compute(curve):null;
+ if(ec)for(const p of ec.points)p.step=free?p.turn*n:Math.round(n*p.turn+1e-11)%n;
+ const order=[...new Set(ec?ec.points.map(p=>p.step):manual)],points=setUnique(order);
+ const notes=points.map((step,i)=>{
+  const gap=(i+1===points.length?n+points[0]:points[i+1])-step;
+
+  return {step,gap,...pitchAt(step,n)};
+ });
+ for(let i=0;i<notes.length;i++){
+   const p=notes[i],adj=[notes[i-1],notes[i+1]].filter(Boolean);
+   let places=2;
+   while(places<14&&adj.some(q=>q.hz.toFixed(places)===p.hz.toFixed(places)))places++;
+   p.decimals=places;
+ }
+ return {ec,curve,order,points,notes,free};
+}
+function drawClock(d){
+ let html=`<defs><radialGradient id="shade"><stop stop-color="#292640"/><stop offset="1" stop-color="#191925"/></radialGradient><radialGradient id="glow"><stop stop-color="#bfaaff" stop-opacity=".52"/><stop offset="1" stop-color="#987afa" stop-opacity="0"/></radialGradient></defs>`;
+ html+=circle(244,'none','#635c7c',1,.45)+circle(231,'url(#shade)','#9388ae',1.5);
+ for(let j=1;j<6;j++)html+=circle(39*j,'none','#aaa2cb',1,.18);
+ const n=s.n,N=n*6;
+ for(let j=0;j<N;j++)html+=line(coord(j/6,j%6?216:0),coord(j/6,225),'#aaa0d1',j%6?1.2:1.7,j%6?.38:.22);
+ const order=d.order;
+ if(order.length>1){
+  if(order.length<16)for(let i=0;i<order.length;i++)for(let j=i+2;j<order.length;j++)html+=line(coord(order[i]),coord(order[j]),'#c6adff',1.3,.33);
+  html+=`<polygon points="${order.map(k=>coord(k)).join(' ')}" fill="#bc99ff" fill-opacity=".08" stroke="#cabaff" stroke-width="3.1" stroke-linejoin="round"/>`;
+ }
+ html+=`<g id="hand">${line([0,0],[0,-233],'#ffffff',2,.83)}${circle(7,'#fffcff')}</g>`;
+ for(const v of setUnique([...Array(n).keys(),...d.points]).sort((a,b)=>Number(d.points.includes(a))-Number(d.points.includes(b)))){
+  const hit=d.points.includes(v),[x,y]=coord(v),[xx,yy]=coord(v,270);
+  html+=`<g class="beat" data-step="${v}" transform="translate(${x},${y})" role="button" tabindex="0" aria-label="Step ${+v.toFixed(3)}, ${prettyHz(pitchAt(v,n))} Hz" aria-pressed="${hit}">`;
+  if(!d.ec&&Number.isInteger(v))html+=`<text x="${xx-x}" y="${yy-y}" class="linkK">${v}</text>`;
+  if(hit)html+=circle(35,'url(#glow)')+circle(14,'#181827','#c2adff',2)+circle(10,'#c8b7ff')+circle(3.5,'#fff');
+  else html+=circle(6,'#1a1925','#827998',2);
+  html+=`<circle r="${Math.min(26,630/n)}" fill="transparent" class="tap"/></g>`;
+ }
+ html+=d.ec?linkLabels(d):'<circle id="lit" r="13" fill="#ffce80" visibility="hidden" pointer-events="none"/>';
+ $('clock').innerHTML=html;
+ for(const node of $('clock').querySelectorAll('.beat')){
+  const v=Number(node.dataset.step),p=d.ec?.points.find(t=>t.step===v);
+  const choose=()=>{
+   if(p){hearMultiple(p.k);return}
+   const addingPoint=!d.points.includes(v);
+   if(addingPoint&&d.points.length>=32){message('Remove a point before adding another.');return}
+   manual=addingPoint?setUnique([...d.points,v]):d.points.filter(x=>x!==v);update();
+   if(addingPoint&&!playing){lightManual(v);audition(rendered[0].notes.find(x=>x.step===v))}
+  };
+  node.onclick=choose;
+  if(p)node.onpointerenter=()=>{if(!playing)showMultiple(p.k)};
+  node.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();choose()}};
+ }
+}
+function update(){
+ message('');
+ const had=playing;
+ if(had)stopAt(0);
+ version++;pcm=null;
+ try{
+  const d=makeScore();d.plan=phraseFor({...d,n:s.n},Number($('bars').value),$('order').value||'melody');rendered=[d];$('qty').value=curve.count;
+  for(const x of document.querySelectorAll('.curveOnly'))x.hidden=!d.ec;
+  $('graphs').classList.toggle('manual',!d.ec);
+  $('connection').hidden=!d.ec;$('hint').hidden=$('stepsLine').hidden=!!d.ec;
+  $('pointset').value=d.points.map(v=>+v.toFixed(5)).join(', ');
+  $('graphEq').title=eq(curve);$('curve').setAttribute('aria-pressed',!!d.ec);$('manual').setAttribute('aria-pressed',!d.ec);
+  if(d.ec)plotCurve(d);else $('clockLabel').textContent='Edit the circle';
+  drawnBar=-1;lastVoice='';drawClock(d);paintNotes(d);initLink(d);
+  $('status').textContent=d.plan.used+' of '+d.points.length+(d.points.length===1?' pitch':' pitches')+' used';
+  $('seek').max=duration();offset=0;display(0);
+  if(had)start();
+ }catch(e){message(e.message)}
+}
+$('flower').innerHTML=Array.from({length:8},(_,i)=>`<ellipse rx="9" ry="20" stroke="currentColor" fill="none" stroke-width="1.5" transform="rotate(${22.5*i})"/>`).join('');
+const fillExamples=()=>{$('curvePick').replaceChildren(...examples.map((c,i)=>new Option(eq(c),i)));$('curvePick').value=examples.indexOf(curve)};
+fillExamples();
+for(let n=8;n<=32;n++)$('grid').add(new Option(n+' steps',n));$('grid').value=s.n;
+$('curvePick').onchange=e=>{curve=examples[+e.target.value];$('count').value=curve.count;manual=null;update()};
+$('count').oninput=e=>{curve.count=+e.target.value;update()};
+$('grid').onchange=e=>{const n=+e.target.value;if(manual)manual=setUnique(manual.map(v=>Math.round(v*n/s.n)%n));s.n=n;update()};
+on('pitchRule',pitchExplanation);
+$('stripes').innerHTML='<span></span>'.repeat(16);on('theory',howComposed);
+for(const k of ['order','timing','bars','instrument'])$(k).onchange=update;
+on('curve',()=>{manual=null;update()});
+on('manual',()=>{manual=rendered[0].points.slice();update()});
+on('clear',()=>{manual=[];update()});
+on('square',()=>{manual=setUnique(Array.from({length:s.n},(_,i)=>i*i%s.n));update()});
+on('prime',()=>{manual=Array.from({length:s.n},(_,i)=>i).filter(n=>n>1&&!Array.from({length:n-2},(_,i)=>i+2).some(k=>n%k===0));update()});
+$('stepsLine').onsubmit=e=>{e.preventDefault();const val=$('pointset').value.trim(),p=val?val.split(/[\s,]+/).map(Number):[];
+ if(p.length>32||p.some(k=>!(k>=0&&k<s.n))){message('Choose up to 32 positions between 0 and '+s.n+', excluding '+s.n+'.');return}
+ manual=setUnique(p);update()};
+on('edit',()=>{
+ show('Your curve',`<p>y² = x³ + ax + b &nbsp; · &nbsp; P = (x, y)</p><p>Use integers or fractions such as 3/2.</p>
+ <form id="coeff">${['a','b','x','y'].map(k=>`<label>${k}<input name="${k}" required maxlength="25"></label>`).join('')}
+ <div id="error" class="full" style="color:#ffb3a2"></div><button class="full">Use this curve</button></form>`);
+ const f=$('coeff');for(const k of ['a','b','x','y'])f.elements[k].value=curve[k];
+ f.onsubmit=e=>{
+  e.preventDefault();
+  const obj={...Object.fromEntries(new FormData(f)),count:curve.count};
+  for(const k of ['a','b','x','y'])obj[k]=obj[k].trim();
+  try{EC.compute(obj)}catch(e){$('error').textContent=e.message;return}
+  examples.push(obj);curve=obj;fillExamples();$('modal').close();manual=null;update();
+ };
+});
+on('table',()=>{
+ const d=rendered[0];
+ const rows=d.ec.points.map(p=>{
+  const exact=p.infinity?'O':prettyP(p),pair=exact.length>23?`<details><summary>${coordShort(p)}</summary>${exact}</details>`:exact;
+  const note=d.notes.find(m=>m.step===p.step);
+  return `<tr><td>${kn(p.k)}</td><td>${pair}</td><td>${p.turn.toFixed(4)}</td><td>${note.name}<span class="Hz">${prettyHz(note)} Hz</span></td></tr>`;
+ }).join('');
+ show('Rational points',`<p>${eq(d.curve)} &nbsp; · &nbsp; P = ${prettyP(d.curve)}</p>
+ <p>${d.ec.order?`P has order ${d.ec.order}. `:''}${d.ec.points.length} multiples give ${d.points.length} distinct positions. Each position has its own pitch. Several multiples can share it.</p>
+ <table><thead><tr><th>kP</th><th>Coordinates</th><th>Turn</th><th>Pitch</th></tr></thead><tbody>${rows}</tbody></table>
+  <p class="small">Expand a rounded pair to see its exact coordinates. The angle θ is measured in turns. ${d.free?'The pitch uses this angle directly.':'Snap to grid rounds θ to the nearest step.'} The frequency is 220 × 2<sup>θ</sup> Hz.</p>`);
+});
+
+
+const rate=32000,bar=rate*2.5,cache=new Map();
+function timbre(inst,f=220){
+ const key=inst+'/'+f;if(cache.has(key))return cache.get(key);
+ const x=new Float32Array(Math.round(rate*(inst==='kick'?.5:inst==='snare'?.26:inst==='hat'?.088:inst==='open'?.36:inst==='clap'?.25:inst==='bass'?.93:1.7)));
+ let seed=331,prev=0;
+ const spectra={
+  'Plucked strings':[[1,.84,.395],[1.002,.2,.342],[2.0007,.605,.286],[2.005,.179,.201],[3.006,.37,.19],[4.01,.153,.176],[5.021,.082,.111],[6.02,.072,.134],[7.04,.155,.087],[8.041,.134,.075],[9.049,.062,.13],[11.067,.071,.058],[12.16,.044,.051]],
+  'Glass bells':[[1,1,.42],[1.005,.24,.39],[2.001,.33,.32],[3.018,.22,.21],[4.22,.085,.15],[6.31,.032,.11]],
+  'Marimba':[[1,1,.15],[.995,.35,.13],[4.02,.37,.064],[9.2,.1,.023]],
+  'Electric piano':[[1,.85,.49],[1.002,.39,.48],[2.003,.24,.25],[4.015,.079,.1],[6,.03,.09]],
+  'Soft synth':[[.5,.46,.24],[1,.61,.43],[.995,.45,.45],[2,.25,.22],[3,.13,.21],[4,.089,.16],[5,.064,.11]],
+  bass:[[1,1,.46],[2,.24,.27],[3,.12,.211],[4,.035,.09]]
+ };
+ for(const [m,g,d] of spectra[inst]||[]){
+  const a=TAU*f*m/rate,u=Math.exp(-1/(rate*d)),c=Math.cos(a)*u,z=Math.sin(a)*u;
+  let re=g*Math.cos(m*1.55),im=g*Math.sin(m*1.55);
+  for(let j=0;j<x.length;j++){
+   x[j]+=im;const temp=c*re-z*im;im=re*z+im*c;re=temp;
+  }
+ }
+ for(let j=0;j<x.length;j++){
+  seed^=seed<<13;seed^=seed>>>17;seed^=seed<<5;
+  const w=seed/2147483648,t=j/rate,h=w-prev;prev=w;
+  const e=d=>Math.exp(-t/d),osc=v=>Math.sin(TAU*v);
+
+  if(inst==='kick')x[j]=(osc(51*t+2.05*(1-e(.020))+.23*(1-e(.003)))+.045*w*e(.009))*e(.097)*1.18;
+  else if(inst==='hat'||inst==='open')x[j]=(h*.64+w*.14)*e(inst==='open'?.070:.018);
+  else if(inst==='clap'){
+    const a=Math.sin(6330*t)+.75*Math.cos(10600*t);
+    const p=t%0.009;x[j]=(.6*w+.2*h)*(.97+.31*a)*Math.exp(-p/.006)*e(.099);
+  }
+  else if(inst==='snare')x[j]=(.68*w+.14*h)*e(.073)+osc(180*t+.71*(1-e(.009)))*e(.038);
+  else x[j]=Math.tanh(.86*x[j]+w*e(.013)*(inst==='Plucked strings'?.148:.035))*(1-e(inst==='Soft synth'?.012:inst==='Electric piano'?.006:.0016));
+  x[j]*=Math.min(1,j/19,(x.length-j)/600);
+ }
+ if(cache.size>=96)cache.delete(cache.keys().next().value);cache.set(key,x);return x;
+}
+
+// Each event uses an index into the original point set. Only the order, attacks,
+// durations, and dynamics change. A bar has 16 sixteenth-note slots at 96 BPM.
+function phraseFor(d,bars,mode){
+ const n=d.notes.length;
+ const out={mode,bars,events:[],measures:[],home:-1,used:0,triad:[]};
+ if(!n){for(let b=0;b<bars;b++)out.measures.push({events:[],root:-1,part:'Rest'});return out}
+ const cents=d.notes.map(z=>1200*Math.log2(z.hz/220));
+ const near=(v,skip=-1)=>cents.reduce((best,x,i)=>i!==skip&&(best===-1||Math.abs(x-v)<Math.abs(cents[best]-v))?i:best,-1);
+ const third=1200*Math.log2(5/4), fifth=1200*Math.log2(3/2);
+ // The triad is a target for contour, never a retuning of the points.
+ let best=Infinity,H=0,T=0,V=0;
+ for(let i=0;i<n;i++){
+  const t=near(cents[i]+third),v=near(cents[i]+fifth);
+  const cost=(cents[t]-cents[i]-third)**2+(cents[v]-cents[i]-fifth)**2;
+  if(cost<best-1e-6||Math.abs(cost-best)<1e-6&&Math.abs(cents[i]-360)<Math.abs(cents[H]-360)){
+   H=i;T=t;V=v;best=cost;
+  }
+ }
+ if(n>1&&V===H)V=n-1;
+ if(n>2&&T===V)T=Math.max(H+1,V-1);
+ if(n>1&&T===H)T=Math.min(n-1,H+1);
+ const below=(i,j)=>near(cents[i]-j);
+ const between=(i,j,f)=>near(cents[i]+(cents[j]-cents[i])*f);
+ const L=H>0?below(H,300):between(H,V,.48);
+ const LT=near(cents[L]+third),LV=near(cents[L]+fifth);
+ const X=between(H,T,.38),Y=between(H,T,.69),Z=between(T,V,.53);
+ const U=between(L,LT,.54),W=between(LT,LV,.54);
+ const starts=[H,L,V,H,H,L,V,H];
+ out.home=H;out.triad=[H,T,V];
+ // The first half-bar uses Euclidean onsets ceil(8k/3), k = 0, 1, 2.
+ const pulse=mode==='straight'?[0,2,4]:[0,3,6];
+ for(let b=0;b<bars;b++){
+  const last=b===bars-1,cycle=Math.floor(b/8),j=b%8;
+  const variation=cycle%3!==0&&j<7;
+  let root=starts[j],part,sequence,at,amp;
+  if(mode==='orbit'){
+   sequence=d.notes.map((_,i)=>i);
+   at=d.notes.map(p=>16*p.step/d.n);
+   amp=at.map((_,i)=>i%2?.8:1);part='Clockwise';
+  }else if(last&&bars===1){
+   part='Theme';root=H;sequence=[H,T,Y,V,Z,T,X,H];at=[...pulse,8,9,10,12,14];
+   amp=[1,.85,.73,1,.6,.78,.8,1];
+  }else if(last){
+   part='Return';root=H;sequence=[T,Y,X,H];at=[...pulse,8];amp=[.94,.75,.75,1.1];
+  }else if(j===0||j===4){
+   part=j===4?'Reprise':'Theme';
+   const tail=(j===4)!==variation;
+   sequence=tail?[H,T,Y,H,T,Z,V]:[H,T,Y,H,X,T];
+   at=tail?[...pulse,8,10,11,12]:[...pulse,8,10,12];amp=tail?[1,.91,.77,.92,.75,.58,1]:[1,.91,.77,.92,.74,.99];
+  }else if(j===1||j===5){
+   part='Reply';sequence=j===1?[L,LT,U,L,LT,LV]:[L,LT,U,W,LT,L];
+   at=[...pulse,8,10,j===1?12:14];amp=[1,.91,.77,.92,.74,.93];
+  }else if(j===2||j===6){
+   part='Lift';sequence=j===2?[V,Z,T,V,Z,Y]:[V,V,Z,T,Y,Z,T];
+   at=j===2?[...pulse,8,11,14]:[...pulse,8,10,12,14];
+   amp=j===2?[1,.75,.82,1,.73,.88]:[1,.8,.72,1,.62,.85,.68];
+  }else{
+   part='Return';sequence=[T,Y,X,H,X];at=[...pulse,8,14];amp=[1,.82,.71,1,.57];
+  }
+  if(mode!=='orbit'&&variation&&j===5&&!last)sequence[3]=cycle%2?LV:V;
+  const measure={events:[],root,part};
+  for(let k=0;k<at.length;k++){
+   const next=at[k+1]??16;
+   const gate=last&&k===at.length-1?.95:k===at.length-1?.73:k===1?.63:.84;
+   const ev={beat:16*b+at[k],slot:at[k],len:Math.max(.04,(next-at[k])*gate),i:sequence[k],g:amp[k]};
+   measure.events.push(ev);out.events.push(ev);
+  }
+  out.measures.push(measure);
+ }
+ // Give unused pitches a turn on weaker beats. Prefer a nearby substitute,
+ // keep the downbeats, the very first statement and the closing note when possible.
+ if(mode!=='orbit'){
+  const counts=Array(n).fill(0);for(const e of out.events)counts[e.i]++;
+  for(let i=0;i<n;i++)if(!counts[i]){
+   let win=Infinity,slot=null;
+   for(const e of out.events){
+    if(counts[e.i]<2||e===out.events.at(-1))continue;
+    const penalty=(e.slot===0?2000:0)+(e.beat<8?1600:0)+(e.beat>=16*(bars-1)?600:0)+e.g*370;
+    const dist=Math.abs(cents[i]-cents[e.i]);
+    if(dist+penalty<win){win=dist+penalty;slot=e}
+   }
+   if(slot){counts[slot.i]--;slot.i=i;counts[i]++}
+  }
+ }
+ out.used=new Set(out.events.map(e=>e.i)).size;
+ return out;
+}
+
+function arrange(d,bars,voice,kit,low){
+ const score=d.plan||phraseFor(d,bars,'melody'),len=bars*bar,unit=bar/16;
+ const L=new Float32Array(len),R=new Float32Array(len);
+ const gain=d.notes.length>16&&score.mode==='orbit'?.74:1;
+ function hit(t,snd,g,pan,beats=20,tail=.032){
+  const start=Math.round(t*unit),end=Math.min(len-start,snd.length,Math.round(beats*unit));
+  const gl=g*Math.sqrt(1-pan),gr=g*Math.sqrt(1+pan),off=Math.max(1,Math.min(end*.6,tail*rate));
+  for(let j=0;j<end;j++){
+   const x=snd[j]*Math.min(1,(end-j)/off);
+   L[start+j]+=gl*x;R[start+j]+=gr*x;
+  }
+ }
+ // Play the point frequencies as given. Quiet cross-channel reflections
+ // are shorter than a sixteenth and do not create extra onsets.
+ for(const e of score.events){
+  const snd=timbre(voice,d.notes[e.i].hz),g=.306*e.g*gain;
+  hit(e.beat,snd,g,-.10,e.len+.83,.128);
+  hit(e.beat+.148,snd,g*.135,.68,e.len+.32,.09);
+  if(e.g>.89&&score.mode!=='orbit'&&voice==='Plucked strings')hit(e.beat+.024,timbre('Glass bells',d.notes[e.i].hz),.053*e.g,.3,e.len+.8,.115);
+  hit(e.beat+.277,snd,g*.082,-.65,e.len+.28,.09);
+ }
+
+ // Stereo early reflections and a short damped feedback network.
+ const a=new Float32Array(1129),b1=new Float32Array(1523),c=new Float32Array(2099),d1=new Float32Array(2609);
+ let ia=0,ib=0,ic=0,id=0,w=0,x=0,y=0,z=0;
+ const send=score.mode==='orbit'?.11:.19;
+ for(let i=0;i<len;i++){
+  const p=L[i],q=R[i];
+  w+=.41*(a[ia]-w);x+=.41*(b1[ib]-x);y+=.41*(c[ic]-y);z+=.41*(d1[id]-z);
+  a[ia]=p+.339*(w+x+y+z);b1[ib]=q+.339*(w-x+y-z);
+  c[ic]=p+.339*(w+x-y-z);d1[id]=q+.339*(w-x-y+z);
+  L[i]+=send*(w+.59*y-.3*z);R[i]+=send*(x+.59*z-.3*y);
+  if(++ia===a.length)ia=0;if(++ib===b1.length)ib=0;
+  if(++ic===c.length)ic=0;if(++id===d1.length)id=0;
+ }
+ const freq=i=>d.notes[i]?.hz||220;
+ for(let b=0;b<bars;b++){
+  const m=score.measures[b],at=b*16,last=b===bars-1,j=b%8;
+  const out=last||j===7,breakdown=bars>10&&b%16===8;
+  const root=freq(m.root),Hz=root/(root>=325?8:4);
+  const tone=score.mode!=='orbit';
+  if(low){
+   let pattern=last?[[0,Hz,4.5,.88],[8,Hz,7.5,1]]:
+    j%4===2?[[0,Hz,3.2,1],[6,Hz*2,1.7,.55],[8,Hz,2.3,.78],[11,Hz*1.5,2,.66],[14,Hz,1.3,.61]]:
+    [[0,Hz,4.15,1],[6,Hz,1.5,.64],[8,Hz*1.5,2.9,.67],[12,Hz,2.8,.84]];
+   for(const [t,f,l,g] of pattern)hit(at+t,timbre('bass',f),.223*g,.03,l,.075);
+   // A sparse electric-piano dyad voiced above the bass under the first attack.
+   if(tone&&d.notes.length){
+    const fifth=1.5*root;
+    const pad=(t,f,amp,dur,pan)=>hit(at+t,timbre('Electric piano',f),amp,pan,dur,.135);
+    const target=m.root===score.home?freq(score.triad[2]):fifth;
+    const top=Math.abs(1200*Math.log2(target/fifth))<54?target:fifth;
+    const dyad=(t,v,len)=>{
+     pad(t,root*.5,.125*v,len,-.49);pad(t+.031,top*.5,.122*v,len,.52);
+     pad(t+.066,root,.046*v,len,.25);
+    };
+    dyad(0,.90,7.65);
+    if(!last){
+     pad(4.085,top,.044,2.5,.36);
+     pad(7.013,root,.051,2.75,.67);
+     if(j%2===1)pad(12.055,root*.5,.065,1.8,-.51);
+    }
+    if(last)dyad(8,.96,7.2);
+    else if(j%4!==2)dyad(j%2?10:11,.62,3.1);
+   }
+  }
+  if(kit){
+   const tap=(k,type,v,p=0)=>hit(at+k,timbre(type),v,p);
+   const kick=last?[0,8]:breakdown?[0,10]:j%4===1?[0,6,10]:j%4===2?[0,3,8,10]:[0,6,8];
+   for(const k of kick)tap(k,'kick',k===0?.46:k===8?.4:.29);
+   for(const k of [4,12]){
+    if((last&&k===12)||(breakdown&&k===4))continue;
+    tap(k+.033,'snare',.15,.11);tap(k+.091,'clap',.127,-.24);
+    tap(k+.157,'clap',.056,.46);
+   }
+   if(!last&&j%2===1)tap(15.02,'snare',.044,-.17);
+   if(!last&&j%4===2)tap(7.06,'clap',.053,.28);
+   for(let k=0;k<16;k+=2){
+    if(last&&k>=8)continue;
+    if(breakdown&&k%4===0)continue;
+    const open=!last&&(k===14&&j%2===1||k===10&&j%4===2);
+    tap(k+.018,open?'open':'hat',open?.082:k%4?.098:.057,k%4?.32:-.18);
+    if(!last&&k%4===2)tap(k+1.065,'hat',.036,-.34);
+   }
+  }
+ }
+ for(let i=0;i<len;i++){
+  const env=Math.min(1,i/64,(len-i-1)/3900);
+  L[i]=Math.tanh(L[i]*1.6)*env*.93;R[i]=Math.tanh(R[i]*1.6)*env*.93;
+ }
+ return [L,R];
+}
+function asWave(mix){
+ const n=mix[0].length,b=new ArrayBuffer(44+n*4),v=new DataView(b);
+ const txt=(i,s)=>{for(const ch of s)v.setUint8(i++,ch.charCodeAt(0))},u32=(i,x)=>v.setUint32(i,x,true),u16=(i,x)=>v.setUint16(i,x,true);
+ txt(0,'RIFF');u32(4,36+4*n);txt(8,'WAVEfmt ');u32(16,16);u16(20,1);u16(22,2);u32(24,rate);u32(28,4*rate);u16(32,4);u16(34,16);txt(36,'data');u32(40,n*4);
+ for(let i=0;i<n;i++)for(let j=0;j<2;j++)v.setInt16(44+4*i+2*j,Math.round(32767*mix[j][i]),true);
+ return b;
+}
+
+
+function duration(){return 2.5*Number($('bars').value)}
+function time(){if(!playing)return offset;const t=Math.max(0,context.currentTime-started);return repeat?t%duration():Math.min(t,duration())}
+function music(){return pcm||(pcm=arrange({...rendered[0],n:s.n},Number($('bars').value),$('instrument').value,drums,bass))}
+function display(t){
+ $('time').textContent=Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0');
+ $('seek').value=t;
+ followPhrase(t,playing);
+}
+function animate(){
+ if(!playing)return;
+ const t=time();
+ if(t>=duration()&&!repeat){stopAt(duration());return}
+ display(t);anim=requestAnimationFrame(animate);
+}
+function stopAt(t){
+ version++;cancelAnimationFrame(anim);
+ if(src){src.onended=null;src.stop();src.disconnect();src=null}
+ offset=t;playing=false;$('play').textContent='▶ Play';display(t);
+}
+async function start(){
+ hush();
+ const id=++version;
+ try{
+  context=context||new(window.AudioContext||window.webkitAudioContext)();
+  const promise=context.resume(),mix=music();
+  await promise;if(id!==version)return;
+  const buf=context.createBuffer(2,mix[0].length,rate);
+  buf.copyToChannel(mix[0],0);buf.copyToChannel(mix[1],1);
+  src=context.createBufferSource();src.buffer=buf;src.loop=repeat;src.connect(context.destination);
+  if(offset>=duration())offset=0;
+  started=context.currentTime+.012-offset;src.start(started+offset,offset);
+  src.onended=()=>{if(!repeat)stopAt(duration())};
+  $('play').textContent='Ⅱ Pause';playing=true;lastVoice='';animate();
+ }catch(e){message('Audio is unavailable in this viewer. Open the downloaded HTML in your browser to play.')}
+}
+on('play',()=>playing?stopAt(time()):start());
+on('loop',()=>{const now=time(),again=playing;stopAt(now);repeat=!repeat;$('loop').setAttribute('aria-pressed',repeat);if(again)start()});
+$('seek').oninput=e=>{const again=playing;stopAt(+e.target.value);lastVoice='';followPhrase(offset,true);if(again)start()};
+on('drums',()=>{drums=!drums;$('drums').setAttribute('aria-pressed',drums);update()});
+on('bass',()=>{bass=!bass;$('bass').setAttribute('aria-pressed',bass);update()});
+on('save',()=>{
+ const link=document.createElement('a'),url=URL.createObjectURL(new Blob([asWave(music())],{type:'audio/wav'}));
+ link.href=url;link.download='Elliptic-Beats-'+duration()+'s.wav';document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
+ message(duration()+' seconds · Stereo WAV. If the viewer blocks downloads, open the HTML in a browser.');
+});
+window.addEventListener('pagehide',()=>stopAt(0));
+update();
+
+</script></body></html>

@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f6f3eb">
+<title>Mathematical Shanshui · 山水</title>
+<meta name="description" content="Turn a plane equation into an ink painting. Explore the sheets of the curve over the complex x-plane and follow their slopes into the mountains.">
+<link rel="icon" href="mark.svg">
+<link rel="stylesheet" href="style.css">
+<script defer src="poly.js"></script>
+<script defer src="cover.js"></script>
+<script defer src="geometry.js"></script>
+<script defer src="surface.js"></script>
+<script defer src="pine.js"></script>
+<script defer src="inscription.js"></script>
+<script defer src="landscape.js"></script>
+<script defer src="music.js"></script>
+<script defer src="studio.js"></script>
+<link rel="stylesheet" href="../collection.css">
+</head>
+<body>
+<a class="collection-link" href="../../#collection"><span aria-hidden="true">←</span> Mathematics in Motion</a>
+<svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+ <symbol id="mesh" viewBox="0 0 24 24"><path d="M2 15Q8 1 13 9T22 8L22 14Q17 23 12 16T2 20Z"/><path d="M2 17Q8 5 13 12T22 11M7 8 7 15M12 8 12 16M17 13 17 19"/></symbol>
+ <symbol id="slice" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M2 18 22 6M2 12h20"/></symbol>
+ <symbol id="offsetIcon" viewBox="0 0 24 24"><path d="M2 12 16 3M3 17 21 6M8 20 22 11"/></symbol>
+ <symbol id="wave" viewBox="0 0 24 24"><path d="M2 10v4m4-8v12m4-15v18m4-13v8m4-11v14m4-10v6"/></symbol>
+ <symbol id="export" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></symbol>
+ <symbol id="expand" viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5M4 15v5h5m6 0h5v-5"/></symbol>
+ <symbol id="contract" viewBox="0 0 24 24"><path d="M9 3v6H3m12-6v6h6M3 15h6v6m6 0v-6h6"/></symbol>
+ <symbol id="close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+ <symbol id="random" viewBox="0 0 24 24"><path d="M3 6h2.7c5.4 0 7 12 12.6 12H21m-3-3 3 3-3 3M3 18h2.7c1.9 0 3.3-1.5 4.9-3.9m2.9-4.2C15 7.5 16.4 6 18.3 6H21m-3-3 3 3-3 3"/></symbol>
+ <symbol id="undo" viewBox="0 0 24 24"><path d="M4 11a8 8 0 1 1 2 7M4 5v6h6"/></symbol>
+ <symbol id="hills" viewBox="0 0 24 24"><path d="m1 19 8.3-14 5 8.3L17 9l6 10H1ZM6.5 10l2.8 1.6 2.6-1.7M14.3 13.3 11 19"/></symbol>
+ <symbol id="jagged" viewBox="0 0 24 24"><path d="m1 17 4-7 3 4 4-10 2.8 11 3.5-6 4.7 9M2 21h20"/></symbol>
+ <symbol id="clouds" viewBox="0 0 24 24"><path d="M1.5 7.5h10c3.7 0 3.1-5.3-.3-4.2M4 12h15c4.6 0 4-6.3.1-5.4M1.5 16.5h12.8c4.2 0 3.2 6.1-.6 4.2M20 17h2"/></symbol>
+ <symbol id="trees" viewBox="0 0 24 24"><path d="m8 3-5 8h2.8L1 18h14l-4.6-7H13L8 3Zm0 15v4m7-13 2-4 4 7h-2l4 6h-5m0 0v4"/></symbol>
+ <symbol id="info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.5"/></symbol>
+</svg>
+<main>
+<header class="top">
+ <button class="brand" id="about" type="button" title="About Mathematical Shanshui" aria-label="About Mathematical Shanshui">
+   <img src="mark.svg" width="45" height="45" alt=""><h1>Mathematical Shanshui</h1>
+ </button>
+ <div class="actions">
+  <button id="sound" class="flat" aria-pressed="false" title="Turn sound on" aria-label="Turn sound on"><svg class="icon"><use href="#wave"/></svg><span>Sound off</span></button>
+  <span class="vline"></span>
+  <button id="math" aria-label="Reveal math" class="flat" aria-pressed="false" aria-controls="lesson" title="Reveal math"><i class="formula-icon">ƒ<span>(x)</span></i><span>Reveal math</span></button>
+  <button id="save" class="pill" aria-label="Save artwork as a PNG" title="Save artwork as a PNG"><svg class="icon"><use href="#export"/></svg><span>Save artwork</span></button>
+ </div>
+</header>
+<section id="curvebar" aria-label="Choose an algebraic curve">
+  <form id="curveForm">
+    <label class="sr" for="curveInput">Plane curve equation</label>
+    <input id="curveInput" type="text" autocapitalize="none" autocomplete="off" spellcheck="false" maxlength="640" placeholder="Enter F(x,y) = 0" aria-describedby="curveError" value="y^2 = x^5 - x + 1">
+    <label class="choose" for="example"><select id="example" aria-label="Example curves">
+      <option value="">Examples</option>
+      <option value="y^2 = x^3 - x">Elliptic curve</option>
+      <option value="y^2 = x^5 - x">Bolza curve</option>
+      <option value="y^2 = x^5 - x + 1">Genus two</option>
+      <option value="y^2 = (x^2 - 1)(x^2 - 4)(x^2 - 9)">Six real roots</option>
+      <option value="x^4 + y^4 = 1">Fermat quartic</option>
+      <option value="y^3 = x^4 - x + 1">Picard curve</option>
+      <option value="x^3 y + y^3 + x = 0">Klein quartic</option>
+      <option value="y^2 = x^2(x+1)">Nodal cubic</option>
+    </select></label>
+    <button class="pill" id="paint" type="submit">Paint curve</button>
+  </form>
+  <div id="curveInfo"><div id="stats" role="status"></div><button id="surface" class="flat"><svg class="icon"><use href="#mesh"/></svg>View surface</button></div>
+  <p id="curveError" role="alert" hidden></p>
+</section>
+<section class="stage" aria-label="The painting">
+ <div class="frame">
+   <canvas id="scroll" role="img" aria-label="A Chinese ink landscape with pine trees, a pagoda, a lone boat and a vermilion sun above misty mountains"></canvas>
+   <canvas id="haze" aria-hidden="true"></canvas>
+   <canvas id="guide" aria-hidden="true"></canvas>
+   <div class="sun-handle" title="Drag the sun" aria-hidden="true"></div>
+ </div>
+ <div class="bottom-tools">
+  <button id="aboutIcon" class="float" aria-label="About this landscape" title="About this landscape"><svg class="icon"><use href="#info"/></svg></button>
+  <button id="focus" class="float" aria-label="View painting only" title="View painting only" aria-pressed="false"><svg class="icon"><use href="#expand"/></svg></button>
+ </div>
+ <aside id="lesson" hidden>
+   <div class="lessonTop"><h2>Beneath the ink</h2><button id="dismiss" class="flat" aria-label="Close math view"><svg class="icon"><use href="#close"/></svg></button></div>
+   <div class="tabs" role="group" aria-label="Explore the geometry">
+     <button data-topic="ridge" aria-pressed="true">Ridges</button>
+     <button data-topic="paths" aria-pressed="false">Slices</button>
+     <button data-topic="trees" aria-pressed="false">Pines</button>
+   </div>
+   <canvas id="mini" hidden role="img" aria-label="The five slices on the complex x-plane, highlighting the central slice"></canvas>
+   <div id="explain"><div id="equation"></div><p id="explanation"></p><div id="observations"></div><output id="readout" hidden></output></div>
+   <label for="structure"><span>Ink</span><input id="structure" type="range" min="0" max="100" value="61" aria-label="Reveal more geometry"><span>Geometry</span></label>
+ </aside>
+</section>
+<section id="studio" aria-label="Landscape controls">
+ <div class="parameters">
+   <div class="param"><label for="angle"><svg class="icon"><use href="#slice"/></svg>Slice angle<output for="angle">25°</output></label><input type="range" min="0" max="360" value="25" id="angle"></div>
+   <div class="param"><label for="offset"><svg class="icon"><use href="#offsetIcon"/></svg>Offset<output for="offset">0.00</output></label><input type="range" min="-80" max="80" value="0" id="offset"></div>
+
+   <div class="param"><label for="roughness"><svg class="icon"><use href="#jagged"/></svg>Brushwork<output for="roughness">62</output></label><input type="range" min="0" max="100" value="62" id="roughness"></div>
+   <div class="param"><label for="mist"><svg class="icon"><use href="#clouds"/></svg>Mist<output for="mist">45</output></label><input type="range" min="0" max="100" value="45" id="mist"></div>
+
+ </div>
+ <div class="inks">
+  <span class="inktitle">Palette <span id="paletteLabel">Ink</span></span>
+  <div class="swatches" role="group" aria-label="Painting palette">
+    <button aria-label="Ink" title="Ink" data-p="0" aria-pressed="true"></button>
+    <button aria-label="Jade" title="Jade" data-p="1" aria-pressed="false"></button>
+    <button aria-label="Ochre" title="Ochre" data-p="2" aria-pressed="false"></button>
+    <button aria-label="Indigo" title="Indigo" data-p="3" aria-pressed="false"></button>
+  </div>
+ </div>
+ <div class="generate">
+   <button id="new" class="pill"><svg class="icon"><use href="#random"/></svg>New view</button>
+   <button id="revert" class="flat" title="Reset view for this curve" aria-label="Reset view for this curve"><svg class="icon"><use href="#undo"/></svg></button>
+ </div>
+</section>
+</main>
+<div id="toast" role="status"></div>
+<dialog id="intro" aria-labelledby="introtitle">
+ <form method="dialog"><button class="flat" aria-label="Close"><svg class="icon"><use href="#close"/></svg></button></form>
+ <img src="mark.svg" alt="" width="50" height="50">
+ <h2 id="introtitle">Mathematical Shanshui</h2>
+ <p><span lang="zh">山水</span> means “mountains and water.” Enter a real polynomial in <i>x</i> and <i>y</i> of total degree at most 12. For a homogeneous equation, the painting uses <i>z</i> = 1. A finite projection in the chosen window should have distinct sheets away from isolated points.</p>
+ <p>Each of five parallel paths in the complex <i>x</i>-plane gives a ridge. For every sample, the painting measures the fastest motion of any <i>y</i>-sheet on the Riemann sphere. Near a branch value the sheets can move quickly and a peak may appear.</p>
+ <details class="construction"><summary>How the equation becomes a ridge</summary>
+ <p>Where <i>F</i><sub>y</sub> ≠ 0, implicit differentiation gives <i>dy/dx</i> = −<i>F</i><sub>x</sub>/<i>F</i><sub>y</sub>. Divide the magnitude by 1 + |<i>y</i>|² for spherical speed per unit distance in the <i>x</i>-plane. The largest speed over the fiber sets the profile.</p>
+ <p>Each line has 801 samples. At a pole or a collision, the code samples a nearby fiber or interpolates a short gap. It compresses the speeds separately for each line, smooths them, then adds ink texture. The result depends on the chosen plane model.</p>
+ <p>The genus is for the smooth compact normalization. For cyclic covers and constant-leading quadratics the code uses Riemann–Hurwitz. For other plane models it reports a genus only if it certifies smoothness.</p></details>
+ <p>Turn <strong>Brushwork</strong> down to zero to see the smooth profiles. The mountains depend on your equation, coordinates and viewing angle. The boat, pagoda and pines are artistic details. Drag the sun to move it.</p>
+ <p>Higher peaks lift the synthesized melody, brushwork brightens it, mist lengthens its echo and dense trees shorten the pauses.</p>
+ <div class="param"><label for="height"><svg class="icon"><use href="#hills"/></svg>Peak height<output for="height">71</output></label><input type="range" min="0" max="100" value="71" id="height"></div>
+ <div class="param"><label for="treesCount"><svg class="icon"><use href="#trees"/></svg>Tree density<output for="treesCount">66</output></label><input type="range" min="0" max="100" value="66" id="treesCount"></div>
+ <div class="seedline"><span id="seedText"></span><button id="copy" class="pill">Copy scene link</button></div>
+ <p class="hint">A scene link preserves your settings. Visitors need access to this site to open it.</p>
+</dialog>
+<dialog id="surfaceBox" aria-labelledby="surfaceName">
+ <form method="dialog"><button class="flat" aria-label="Close surface"><svg class="icon"><use href="#close"/></svg></button></form>
+ <h2 id="surfaceName">Riemann surface</h2>
+ <div id="surfaceEq"></div>
+ <div class="duo">
+  <div>
+    <canvas id="riemann" role="img" aria-label="Numerical projection of the curve over a disk in the complex plane"></canvas>
+    <label class="axis" for="orbit">Rotate surface<input id="orbit" type="range" min="-180" max="180" value="29"></label>
+    <p class="caption" id="meshText"></p>
+  </div>
+  <div class="mapcol">
+    <canvas id="atlas" role="img" aria-label="Complex x-plane with the central slice in red and the other four slices in gray"></canvas>
+    <div id="mapKey"></div>
+    <p id="theorem"></p>
+    <details id="pointsList"><summary>Branch values</summary><div id="list"></div></details>
+  </div>
+ </div>
+ <div id="surfaceControls">
+   <div class="param"><label for="sAngle">Slice angle<output for="sAngle"></output></label><input type="range" min="0" max="360" id="sAngle"></div>
+   <div class="param"><label for="sOffset">Offset<output for="sOffset"></output></label><input type="range" min="-80" max="80" id="sOffset"></div>
+   <button class="pill" id="apply">Paint these slices</button>
+ </div>
+</dialog>
+</body>
+</html>

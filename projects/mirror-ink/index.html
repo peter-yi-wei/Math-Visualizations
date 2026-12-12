@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mirror Ink — Mathematics in Motion</title>
+  <meta name="description" content="A point on the rim sends rays across a circular mirror. The first reflection traces the outline of a cardioid. Increase the ray count to reveal the curves formed by the next two reflections.">
+  <link rel="icon" href="../../mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../studies.css">
+  <script>
+    try {
+      if (localStorage.getItem('motion-theme') === 'dark') document.documentElement.dataset.theme = 'dark';
+    } catch {}
+  </script>
+<link rel="stylesheet" href="../collection.css">
+</head>
+<body>
+<a class="collection-link" href="../../#collection"><span aria-hidden="true">←</span> Mathematics in Motion</a>
+<main>
+  <h1>Mirror Ink</h1>
+  <p class="description">A point on the rim sends rays across a circular mirror. The first reflection traces the outline of a cardioid. Increase the ray count to reveal the curves formed by the next two reflections.</p>
+<div id="ink-caustic" role="group" aria-label="Three circular mirrors under the same source of light">
+  <svg class="etch" role="img" aria-label="Each circle shows one stage of the same rays bouncing from a circular mirror. The mark on the rim is the light source."></svg>
+  <div class="captions text-small"><span>1st reflection</span><span>2nd reflection</span><span>3rd reflection</span></div>
+  <div class="pairing">
+    <label class="form-label"><span>Rays per mirror · <output class="rays-n">180</output></span>
+      <input class="form-range" type="range" min="12" max="360" value="180" step="1" aria-label="Rays per mirror">
+    </label>
+    <label class="form-label"><span>Light angle · <output class="ang-n">0°</output></span>
+      <input class="form-range direction" type="range" min="-180" max="180" value="0" step="1" aria-label="Light angle in degrees">
+    </label>
+  </div>
+</div>
+</main>
+<script>
+(()=>{
+  const root=document.getElementById('ink-caustic'), q=s=>root.querySelector(s), svg=q('.etch'), rays=q('input'), angle=q('.direction');
+  let n=180,a=0, groups=[];
+  const pi=Math.PI, inks=['var(--line)','var(--copper)','var(--haze)'];
+  function mark(parent,tag,attrs){
+    const el=document.createElementNS('http://www.w3.org/2000/svg',tag);
+    for(const [key,v] of Object.entries(attrs))el.setAttribute(key,v);
+    parent.appendChild(el);return el;
+  }
+  function rotate(){
+    q('.ang-n').textContent=a+'°';
+    groups.forEach(g=>g.setAttribute('transform','rotate('+a+')'));
+  }
+  function draw(){
+    q('.rays-n').textContent=n;
+    const w=Math.max(300,root.clientWidth), d=w/3, r=d*.461;
+    const sw=Math.max(.49,Math.min(.86,d/290));
+    const alpha=Math.min(.9,.53*Math.pow(180/n,.57)*Math.pow(w/670,.45));
+    svg.setAttribute('viewBox','0 0 '+w+' '+d);
+    svg.replaceChildren();groups=[];
+    for(let k=1;k<=3;k++){
+      const ink=inks[k-1],clip=mark(svg,'g',{transform:'translate('+((k-.5)*d)+' '+(d/2)+')'});
+      const group=mark(clip,'g',{});groups.push(group);
+      mark(group,'circle',{cx:0,cy:0,r,fill:ink,'fill-opacity':.035,stroke:ink,'stroke-width':.88});
+      const lines=mark(group,'g',{stroke:ink,'stroke-width':sw,'stroke-opacity':alpha,'stroke-linecap':'round'});
+      for(let j=0;j<n;j++){
+        const t=2*pi*(j+.5)/n, u=k*t, v=(k+1)*t;
+        mark(lines,'line',{x1:-r*Math.sin(u),y1:r*Math.cos(u),x2:-r*Math.sin(v),y2:r*Math.cos(v)});
+      }
+      mark(group,'circle',{cx:0,cy:r,r:Math.min(d*.028,4.1),fill:'var(--foreground)',stroke:'var(--background)','stroke-width':1.2});
+    }
+    rotate();
+  }
+  rays.oninput=()=>{n=Number(rays.value);draw()};
+  angle.oninput=()=>{a=Number(angle.value);rotate()};
+  rays.value=n;angle.value=a;draw();
+  new ResizeObserver(()=>draw()).observe(root);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,2 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-27 -27 54 54" fill="none" stroke="#224dd4" stroke-width="1.75">
+<ellipse id="e" rx="25" ry="10"/><use href="#e" transform="rotate(36)"/><use href="#e" transform="rotate(72)"/><use href="#e" transform="rotate(108)"/><use href="#e" transform="rotate(144)"/></svg>

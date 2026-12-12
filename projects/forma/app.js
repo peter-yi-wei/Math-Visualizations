@@ -1,0 +1,250 @@
+(()=>{
+'use strict';
+const $=id=>document.getElementById(id),list=s=>[...document.querySelectorAll(s)];
+const {player,pieces}=window.Recital,{scene,emblem}=window.Surfaces;
+const {min,max,floor,round}=Math;
+const composers=[
+  {name:'Bach',full:'Johann Sebastian Bach',g:1},
+  {name:'Mozart',full:'Wolfgang Amadeus Mozart',g:0},
+  {name:'Chopin',full:'Frédéric Chopin',g:2}
+];
+const shapes=['Riemann sphere','Elliptic curve','Double torus'];
+const icons={
+  help:'<circle cx="12" cy="12" r="9.3"/><path d="M9.4 9a2.7 2.7 0 1 1 4.2 2.3c-1.2.7-1.6 1.2-1.6 2.3M12 17h.01"/>',
+  expand:'<path d="M9 4H4v5m11-5h5v5M4 15v5h5m6 0h5v-5"/>',
+  shrink:'<path d="M4 9h5V4m6 0v5h5M4 15h5v5m6 0v-5h5"/>',
+  down:'<path d="m6 9 6 6 6-6"/>',
+  keyboard:'<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M5.5 9h.1m3.1 0h.1m3.1 0h.1m3.1 0h.1m3.1 0h.1M5.5 12h.1m3.1 0h.1m3.1 0h.1m3.1 0h.1m3.1 0h.1M8 15.4h8"/>',
+  tempo:'<path fill="currentColor" stroke="none" d="M14.5 1h1.8v15a5 4-28 1 1-1.8-3z"/>',
+  close:'<path d="M6 6l12 12M18 6 6 18"/>',
+  play:'<path fill="currentColor" stroke="none" d="M6 4.5q0-2.3 2-1.1l12.1 7.3q2 1.3 0 2.6L8 20.6q-2 1.2-2-1.1z"/>',
+  pause:'<rect x="5" y="3.8" height="16.4" width="5" rx="1.1" fill="currentColor" stroke="none"/><rect x="14" y="3.8" height="16.4" width="5" rx="1.1" fill="currentColor" stroke="none"/>',
+  next:'<path d="M5 5.5q0-1.6 1.5-.8L16 11q1.3 1 0 2l-9.5 6.3q-1.5.8-1.5-.8z" fill="currentColor" stroke="none"/><path d="M18.6 5v14" stroke-width="2.5"/>',
+  previous:'<path d="M19 5.5q0-1.6-1.5-.8L8 11q-1.3 1 0 2l9.5 6.3q1.5.8 1.5-.8z" fill="currentColor" stroke="none"/><path d="M5.4 5v14" stroke-width="2.5"/>',
+  sound:'<path d="M11 4.5 6 9H2.5v6H6l5 4.5zM15 8a5.3 5.3 0 0 1 0 8m3-11a9.6 9.6 0 0 1 0 14"/>',
+  muted:'<path d="M11 4.5 6 9H2.5v6H6l5 4.5zM16 10l5 5m0-5-5 5"/>',
+  repeat:'<path d="M3 11V9a4 4 0 0 1 4-4h12m-3-3 3 3-3 3m5 5v2a4 4 0 0 1-4 4H5m3-3-3 3 3 3"/>',
+  reset:'<path d="M3.5 10a8.5 8.5 0 1 1 1.7 7M3.5 4.8v5.4h5.4"/>',
+  type:'<path d="M2 18 8 5l6 13M4.5 13h7m6-2.5c2.2-1.3 4.5-.8 4.5 1.7V18m0-4.3c-4.1-.7-6.8 1.7-4.7 3.7 1.3 1.1 3.7.5 4.7-.5"/>',
+  spin:'<path d="M19 4c-3 1-8 8-10 13-1.2 3-.7 4.7.9 4.4 2.5-.4 8.1-8.2 9.9-13.6 1-2.9.9-4.5-.8-3.8Z" transform="translate(-2 -1)"/><path d="M19 16c1.4-.7 3-2 3-3.5C22 9 15.7 8 12 8S2 9.5 2 12.5c0 2 2.5 3.5 6.5 4.1m-2.8-3 3.1 3.1L5 19"/>',
+  orbit:'<circle cx="12" cy="12" r="8.5"/><ellipse cx="12" cy="12" rx="11.5" ry="4" transform="rotate(-34 12 12)"/>',
+  rotate:'<path d="M8 8 4 6l1-4M4 6a9 9 0 1 1-1 10M4 6c7-1.2 15 5.5 16 11"/>',
+  music:'<path d="M9 17V5l11-2v12M9 9l11-2"/><ellipse cx="5.8" cy="17.5" rx="3.2" ry="2.6" transform="rotate(-18 5.8 17.5)"/><ellipse cx="16.8" cy="15.5" rx="3.2" ry="2.6" transform="rotate(-18 16.8 15.5)"/>'
+};
+const svg=name=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+icons[name]+'</svg>';
+const icon=(id,name)=>$(id).querySelector('i').innerHTML=svg(name);
+list('[data-i]').forEach(e=>e.innerHTML=svg(e.dataset.i));
+$('brandmark').innerHTML=Array.from({length:13},(_,i)=>'<ellipse rx="21.3" ry="9.15" transform="rotate('+(i*180/13)+')"/>').join('');
+const getPressed=el=>el.getAttribute('aria-pressed')==='true';
+const press=(el,value)=>el.setAttribute('aria-pressed',String(value));
+const toggle=el=>{press(el,!getPressed(el));return getPressed(el)};
+const clock=t=>floor(t/60)+':'+String(floor(t%60)).padStart(2,'0');
+const clamp=(x,a,b)=>max(a,min(b,x));
+const compact=matchMedia('(max-width:900px)');
+let idx=0,current,composer,genus=1,repeat=false,anim=0,noticeTimer,lastVolume=.78,dragging=false,wasPlaying=false;
+const lastPiece=composers.map((_,g)=>pieces.findIndex(p=>p.group===g));
+const model=scene($('surface'),()=>{
+  $('drag-hint').classList.add('gone');
+  if(getPressed($('spin'))){press($('spin'),false);model.spin(false)}
+});
+function say(text){
+  $('notice').textContent=text;$('notice').hidden=false;clearTimeout(noticeTimer);
+  noticeTimer=setTimeout(()=>$('notice').hidden=true,2300);
+}
+function showComposerIcons(){
+  list('#composers canvas').forEach((e,i)=>emblem(e,composers[i].g,i===current.group));
+}
+function makeCollection(){
+  const el=$('composers');el.replaceChildren();
+  composers.forEach((c,i)=>{
+    const btn=document.createElement('button');btn.className='row composer';
+    btn.innerHTML='<canvas aria-hidden="true"></canvas><span><span class="name">'+c.name+'</span><small>'+shapes[c.g]+'</small></span>';
+    btn.onclick=()=>choose(lastPiece[i]);press(btn,i===current.group);el.appendChild(btn);
+  });
+  showComposerIcons();makePieces($('pieces'));
+}
+function makePieces(target){
+  target.replaceChildren();
+  pieces.forEach((s,i)=>{
+    if(s.group!==current.group)return;
+    const btn=document.createElement('button');btn.className='piece row';press(btn,i===idx);
+    btn.innerHTML=(i===idx?'<span class="meter-icon" aria-hidden="true"><b></b><b></b><b></b><b></b></span>':'<i>'+svg('music')+'</i>')+
+      '<span><span>'+s.title+'</span><small>'+s.catalogue+'</small></span>';
+    btn.onclick=()=>{if($('modal').open)$('modal').close();if(idx!==i)choose(i);else if(genus!==composer.g)setSurface(composer.g)};
+    target.appendChild(btn);
+  });
+}
+function heading(){
+  if(compact.matches){
+    const btn=document.createElement('button');btn.setAttribute('aria-label',current.title+', choose a piece');
+    btn.innerHTML=current.title+'<i>'+svg('down')+'</i>';btn.onclick=()=>openDialog('tracks');$('title').replaceChildren(btn);
+  }else $('title').textContent=current.title;
+}
+function choose(i){
+  idx=(i+pieces.length)%pieces.length;current=pieces[idx];composer=composers[current.group];lastPiece[current.group]=idx;
+  player.setScore(current);
+  $('byline').textContent=composer.full;heading();
+  $('catalogue').textContent=current.catalogue;$('meter').textContent=current.meter;
+  $('length').textContent=clock(round(current.duration));$('seek').max=current.duration;
+  document.title=current.title+' · '+composer.name+' — Forma';
+  makeCollection();setSurface(composer.g);makeWave();sync();tick();
+}
+function setSurface(g){
+  genus=g;$('geometry').value=String(g);$('geo-name').textContent=shapes[g];$('genus').textContent='Genus '+g;
+  $('surface').setAttribute('aria-label',composer.name+', '+current.title+'. '+shapes[g]+', genus '+g+'. Turquoise marks the left hand and gold the right. Use arrow keys to rotate, plus or minus to zoom.');
+  model.set(current,g);model.update(player.position,player.playing,player.enabled);
+}
+$('geometry').onchange=()=>setSurface(+$('geometry').value);
+compact.addEventListener('change',()=>{heading();showComposerIcons()});
+new ResizeObserver(()=>showComposerIcons()).observe($('composers'));
+
+// A dynamics preview. Each column is a time bin of decaying note envelopes.
+const wave=$('wave'),seek=$('seek');
+let waveCtx,width,height,amplitudes=[];
+function makeWave(){
+  width=wave.clientWidth;height=wave.clientHeight;if(!current||!width||!height)return;
+  const ratio=min(2,window.devicePixelRatio||1);
+  wave.width=round(width*ratio);wave.height=round(height*ratio);
+  waveCtx=wave.getContext('2d');waveCtx.scale(ratio,ratio);
+  const n=max(20,floor(width/(width<450?3.3:4))),hop=current.duration/n;
+  const energy=Array(n).fill(0);
+  for(const e of current.notes){
+    for(let j=floor(e.t/hop);j<n&&j*hop<e.end+.38;j++){
+      const d=max(0,j*hop-e.t);
+      energy[j]+=(e.v/78)**2.65*Math.exp(-1.55*d-9*max(0,j*hop-e.end));
+    }
+  }
+  const peak=max(1,...energy);
+  amplitudes=energy.map(v=>.075+.90*(v/peak)**.72);
+  drawWave(player.position);
+}
+function drawWave(t){
+  if(!waveCtx||!width)return;
+  const c=waveCtx,f=clamp(t/current.duration,0,1),n=amplitudes.length;
+  c.clearRect(0,0,width,height);c.lineCap='round';c.lineWidth=width<450?1.75:2.12;
+  for(let i=0;i<n;i++){
+    const x=(i+.5)*width/n,a=amplitudes[i]*height*.39;
+    c.beginPath();c.moveTo(x,height*.5-a);c.lineTo(x,height*.5+a);c.strokeStyle=x<f*width?'#f4ce8f':'#516071';c.stroke();
+  }
+  c.fillStyle='#ffe1ab';c.fillRect(clamp(f*width-1,0,width-2),height*.055,2,height*.89);
+}
+new ResizeObserver(makeWave).observe(wave);
+function hint(e){
+  const rect=wave.getBoundingClientRect(),x=clamp(e.clientX-rect.left,0,rect.width),t=x/rect.width*current.duration;
+  const m=current.bar(t);$('peek').hidden=false;
+  $('peek').textContent=clock(t)+'  ·  '+(m?'Bar '+m:'Pickup');$('peek').style.left=clamp(x,18,rect.width-18)+'px';
+}
+seek.onpointermove=hint;seek.onpointerleave=()=>{$('peek').hidden=true};
+seek.onpointerdown=e=>{dragging=true;wasPlaying=player.playing;if(wasPlaying)player.pause();hint(e)};
+function finishSeeking(){
+  if(!dragging)return;
+  dragging=false;$('peek').hidden=true;if(wasPlaying)start();
+}
+window.addEventListener('pointerup',finishSeeking);window.addEventListener('pointercancel',finishSeeking);
+seek.oninput=()=>{player.seek(+seek.value);display()};
+function display(){
+  const t=player.position;
+  seek.value=t;$('time').textContent=clock(t>=current.duration?round(t):t);
+  const m=current.bar(t);
+  $('bar').textContent=m?'Bar '+m+' / '+current.bars:'Pickup';
+  seek.setAttribute('aria-valuetext',clock(t)+', '+(m?'bar '+m:'pickup')+' of '+current.bars);
+  $('bpm').textContent=round(current.bpmAt(t)*player.rate)+' bpm';
+  model.update(t,player.playing,player.enabled);
+  drawWave(t);
+}
+function sync(){
+  const active=player.playing,verb=active?'Pause':'Play';
+  $('app').classList.toggle('playing',active);$('play').title=verb+' (Space)';
+  $('play').setAttribute('aria-label',verb);icon('play',active?'pause':'play');
+}
+function tick(){
+  cancelAnimationFrame(anim);
+  if(player.playing&&player.position>=current.duration-.0005){
+    if(repeat)player.seek(0);else{player.pause();player.seek(current.duration);sync()}
+  }
+  display();if(player.playing)anim=requestAnimationFrame(tick);
+}
+async function start(){
+  await player.play();
+  if(player.silent)say('Audio is unavailable. Following the score silently.');
+  sync();tick();
+}
+function playPause(){if(player.playing){player.pause();sync();tick()}else start()}
+$('play').onclick=playPause;$('next').onclick=()=>choose(idx+1);$('prev').onclick=()=>choose(idx-1);
+$('repeat').onclick=()=>{repeat=toggle($('repeat'));say(repeat?'Repeat on':'Repeat off')};
+$('speed').onchange=()=>{player.setRate(+$('speed').value);$('speed-text').textContent=player.rate+'×';display()};
+function setVolume(v){
+  const el=$('volume');el.value=v;el.style.setProperty('--level',round(100*v)+'%');player.setVolume(v);
+  if(v>0)lastVolume=v;
+  icon('mute',v===0?'muted':'sound');$('mute').setAttribute('aria-label',v===0?'Unmute':'Mute');$('mute').title=(v===0?'Unmute':'Mute')+' (M)';
+}
+$('volume').oninput=e=>setVolume(+e.target.value);$('mute').onclick=()=>setVolume(+$('volume').value>0?0:lastVolume);
+list('[data-hand]').forEach(el=>el.onclick=()=>{
+  const h=+el.dataset.hand;
+  if(!player.enabled[1-h]&&player.enabled[h]){
+    player.setHand(1-h,true);press(list('[data-hand]')[1-h],true);
+  }
+  player.setHand(h,toggle(el));display();
+});
+$('labels').onclick=()=>model.setLabels(toggle($('labels')));
+$('spin').onclick=()=>{model.spin(toggle($('spin')));$('drag-hint').classList.add('gone')};
+$('reset').onclick=()=>{press($('spin'),false);model.spin(false);model.reset()};
+$('expand').onclick=()=>{
+  const focus=toggle($('expand'));
+  $('app').classList.toggle('focus',focus);icon('expand',focus?'shrink':'expand');
+  $('expand').title=focus?'Exit focus mode (F)':'Focus mode (F)';
+  $('expand').setAttribute('aria-label',focus?'Exit focus mode':'Focus mode');
+};
+const guide=[
+  ['The Riemann sphere','Time runs around the equator over two bars. Higher pitches lie farther north. A note an octave higher keeps its longitude and moves toward the north pole.','For a fraction f of the two-bar window and MIDI pitch p, use the complex coordinate below, then apply inverse stereographic projection.','w = exp((p − 64)/13 + 2πi f)'],
+  ['An elliptic curve','Time runs around the central hole. Pitch runs around the tube, with twelve semitones per turn. Notes an octave apart share a pitch position.','On the flat torus ℂ/(ℤ + iℤ), let f be the fraction of a half-bar and p the MIDI pitch. Paths follow the shorter pitch interval, with ties going down. In bars 1–32 of BWV 846, 8f is integral. Every note then lies in the 24-torsion subgroup because 24z is a lattice point. The final three bars each use a full turn.','z = f + i p/12   (mod ℤ + iℤ)'],
+  ['A genus-two surface','The left hand traces one handle and the right hand traces the other. The notes in a bar wrap around each handle. Turning around its tube traces the twelve pitch classes.','Start with a torus with angular coordinates u for time and v for pitch. Take both square roots below. The roots meet at two simple branch points where u = π and cos v = 0. This double cover has Euler characteristic 2 · 0 − 2 = −2, hence genus two. The two signs of the square root separate the hands away from the branch points. The display stretches the imaginary axis and uses height 0.30 sin v.','w² = 1 + (1 + 0.44 cos v) eⁱᵘ']
+];
+const moments=[
+  'Compare bars 1 and 19 on the elliptic curve. The same eight-note figure returns an octave lower. Both figures draw the same loop.',
+  'On the elliptic curve, watch the first seven notes. The left hand echoes them two beats later, an octave lower, retracing the same path.',
+  'Listen for the repeated notes in the opening. On the sphere they stay at the same latitude while the rhythm carries them east.',
+  'The three beats of the minuet divide each bar into thirds. Follow the bass around the lower part of the sphere.',
+  'On the double torus, watch the repeated left-hand chords beneath the longer right-hand notes. At bar 23 both hands fall silent.',
+  'The opening pickup belongs to the right hand. Listen for the large chord at the start of bar 12, when nine notes sound together.'
+];
+function openDialog(kind){
+  const dialog=$('modal'),body=$('dialog-content');
+  $('dialog-eyebrow').textContent=kind==='tracks'?composer.full:'Forma';
+  $('dialog-title').textContent=kind==='tracks'?'Choose a piece':kind==='keys'?'Keyboard shortcuts':'How it works';
+  body.replaceChildren();
+  if(kind==='tracks')makePieces(body);
+  else if(kind==='keys'){
+    for(const [what,key] of [['Play or pause','Space'],['Seek five seconds','←   →'],['Previous or next piece','[   ]'],['Mute or unmute','M'],['Show note names','N'],['Rotate automatically','R'],['Reset the view','0'],['Focus mode','F'],['Close or exit focus','Esc']]){
+      const line=document.createElement('div');line.className='shortkey';line.innerHTML='<span>'+what+'</span><kbd>'+key+'</kbd>';body.appendChild(line);
+    }
+  }else{
+    const [heading,description,math,formula]=guide[genus];
+    body.innerHTML='<p>Each point is a note. The <strong style="color:var(--left)">left hand</strong> plays in turquoise and the <strong style="color:var(--right)">right hand</strong> in gold. Rings mark notes as they sound. Lines connect successive notes. Chord tones are linked in pitch order. Labels use a simplified spelling for sharps and flats.</p>'+
+    '<h3>'+heading+'</h3><p>'+description+'</p>'+
+    '<p>Genus counts handles. Each composer starts on a surface chosen for this exhibit. Change the surface below the music to compare the same passage on all three.</p>'+
+    '<h3>Listen for this</h3><p>'+(current.tip||moments[idx]||'Try isolating one hand and listening for a recurring figure.')+'</p>'+
+    '<h3>Explore</h3><p>Drag to rotate and pinch or scroll to zoom. Select a hand to hear the other part alone. Click the waveform to jump to a bar. Use the next and previous buttons to move through all six pieces.</p>'+
+    '<details><summary>The mathematics</summary><p>'+math+'</p><p class="math">'+formula+'</p><p>Fixed angle offsets set the viewing orientation. A pickup shares the first time window. The lines interpolate between notes and add no sound.</p></details>'+
+    '<details><summary>Score and performance</summary><p>'+current.title+' · '+current.catalogue+'</p><p>'+current.note+' '+(current.performance||'')+'</p><p>Forma synthesizes a piano locally. Dynamics, articulation and tempo are interpretive.</p><p>'+current.credit+'</p><p><a href="'+current.source+'" target="_blank" rel="noopener noreferrer">View the source score</a></p></details>';
+  }
+  dialog.showModal();dialog.scrollTop=0;
+}
+$('guide').onclick=()=>openDialog('guide');$('shortcuts').onclick=()=>openDialog('keys');
+$('close').onclick=()=>$('modal').close();$('modal').onclick=e=>{if(e.target===$('modal'))$('modal').close()};
+document.addEventListener('keydown',e=>{
+  if(e.metaKey||e.ctrlKey||e.altKey||$('modal').open||e.target.tagName==='SELECT')return;
+  if(e.target.tagName==='INPUT'&&['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key))return;
+  if(e.key===' '&&e.target.tagName==='BUTTON')return;
+  const fn={' ':playPause,'[':()=>choose(idx-1),']':()=>choose(idx+1),
+    arrowleft:()=>{player.seek(player.position-5);display()},
+    arrowright:()=>{player.seek(min(current.duration-.01,player.position+5));display()},
+    n:()=>$('labels').click(),f:()=>$('expand').click(),m:()=>$('mute').click(),r:()=>$('spin').click(),
+    '0':()=>$('reset').click(),'?':()=>openDialog('keys'),escape:()=>{if(getPressed($('expand')))$('expand').click()}
+  }[e.key.toLowerCase()];
+  if(fn){e.preventDefault();fn()}
+});
+window.addEventListener('pagehide',()=>{if(player.playing){player.pause();sync();tick()}});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&player.playing){player.pause();sync();tick()}});
+choose(0);
+})();

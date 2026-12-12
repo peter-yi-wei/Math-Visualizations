@@ -1,0 +1,512 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Bach on a Torus — Mathematics in Motion</title>
+  <meta name="description" content="Time wraps around the torus every eight notes. Pitch wraps around the tube every octave. Drag to rotate the score and watch how many times each repeated phrase winds around the tube.">
+  <link rel="icon" href="../../mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../studies.css">
+  <script>
+    try {
+      if (localStorage.getItem('motion-theme') === 'dark') document.documentElement.dataset.theme = 'dark';
+    } catch {}
+  </script>
+<link rel="stylesheet" href="../collection.css">
+</head>
+<body>
+<a class="collection-link" href="../../#collection"><span aria-hidden="true">←</span> Mathematics in Motion</a>
+<main>
+  <h1>Bach on a Torus</h1>
+  <p class="description">Time wraps around the torus every eight notes. Pitch wraps around the tube every octave. Drag to rotate the score and watch how many times each repeated phrase winds around the tube.</p>
+<div id="bach-846-torus" role="group" aria-label="Bach’s Prelude in C major on a torus">
+  <div class="piece">
+    <h2>Prelude in C major</h2>
+    <span class="text-small text-muted">J. S. Bach · BWV 846</span>
+  </div>
+  <canvas tabindex="0" class="stage" role="img" aria-label="An eight-note path winding around a torus"></canvas>
+  <div class="info text-small tabular-nums">
+    <span class="now"><span aria-hidden="true" class="point"></span><span data-note></span></span>
+    <span data-pass></span>
+    <span data-wind></span>
+  </div>
+  <div class="transport">
+    <button type="button" class="btn btn-primary" data-play>Play</button>
+    <label class="place form-label tabular-nums">
+      <span>Bar <span data-bar>1</span><span class="text-muted"> / 35</span></span>
+      <input class="form-range" type="range" min="1" max="35" step="1" value="1" aria-label="Go to bar">
+    </label>
+    <span class="clock tabular-nums text-small"><span data-time>0:00</span><span class="total text-muted"> / <span data-total></span></span></span>
+  </div>
+  <span class="sr-only" aria-live="polite" data-status></span>
+  <div class="text-small text-destructive" role="alert" data-error hidden></div>
+</div>
+</main>
+<script>
+(()=>{
+  'use strict';
+  const root=document.getElementById('bach-846-torus');
+  const at=s=>root.querySelector(s), ui=k=>at('[data-'+k+']');
+  const canvas=at('canvas'), g=canvas.getContext('2d'), barCtl=at('input'), play=ui('play');
+  const tau=2*Math.PI, {cos,sin,abs,min,max,floor,round,exp}=Math;
+  const clamp=(n,a,b)=>min(b,max(a,n)), mod=(a,b)=>((a%b)+b)%b;
+  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+  // WTC I, BWV 846, Prelude. Public-domain Mutopia edition, no. 5.
+  // Bars 1–32: two held notes, then the same three upper notes twice.
+  const cells=[
+    [60,64,67,72,76],[60,62,69,74,77],[59,62,67,74,77],[60,64,67,72,76],
+    [60,64,69,76,81],[60,62,66,69,74],[59,62,67,74,79],[59,60,64,67,72],
+    [57,60,64,67,72],[50,57,62,66,72],[55,59,62,67,71],[55,58,64,67,73],
+    [53,57,62,69,74],[53,56,62,65,71],[52,55,60,67,72],[52,53,57,60,65],
+    [50,53,57,60,65],[43,50,55,59,65],[48,52,55,60,64],[48,55,58,60,64],
+    [41,53,57,60,64],[42,48,57,60,63],[44,53,59,60,62],[43,53,55,59,62],
+    [43,52,55,60,64],[43,50,55,60,65],[43,50,55,59,65],[43,51,57,60,66],
+    [43,52,55,60,67],[43,50,55,60,65],[43,50,55,59,65],[36,48,55,58,64]
+  ];
+  const bars=cells.map(([a,b,c,d,e])=>[a,b,c,d,e,c,d,e,a,b,c,d,e,c,d,e]);
+  bars.push([36,48,53,57,60,65,60,57,60,57,53,57,53,50,53,50],
+            [36,47,67,71,74,77,74,71,74,71,67,71,62,65,64,62],
+            [36,48,52,55,60]);
+  const names=['C','C♯','D','E♭','E','F','F♯','G','A♭','A','B♭','B'];
+  const pitch=p=>names[p%12]+'₀₁₂₃₄₅₆₇₈'[floor(p/12)-1];
+  const spelled=p=>names[p%12]+(floor(p/12)-1);
+  // Flat coordinates (time/8, pitch/12) modulo Z². Lift each interval
+  // into [-6,6) semitones, including the return to the first note.
+  const delta=(a,b)=>mod(b-a+6,12)-6;
+  const curves=bars.map((notes,i)=>{
+    if(i===34) return {points:[36,52,55],chord:true};
+    const loop=i<32, points=loop?notes.slice(0,9):notes.slice();
+    let sum=0;
+    const d=points.slice(1).map((p,j)=>{const k=delta(points[j],p);sum+=k;return k});
+    return {points,d,loop,w:loop?sum/12:null};
+  });
+  const winding=w=>'Pitch winding '+(w<0?'−':w>0?'+':'')+abs(w);
+  // Score time in seconds. The final flourish broadens into the fermata.
+  const starts=[], ticks=[], events=[];
+  const dynamics=[.90,.94,.98,.83,.92,.95,1,.91,.96,1.02,.88,.99,1.02,1.07,.99,.91,.96,1.04,.89,.99,.96,1.02,1.08,.92,.85,.91,.99,1.06,1.03,1.09,1.02,.94,.92,.97,.84];
+  let duration=0;
+  for(let m=0;m<35;m++){
+    starts.push(duration);
+    const a=[duration];
+    for(let i=0;i<16;i++){
+      const len=m===34?.34375:m===33?.254+.12*(i/15)**4:m===32?.254:.25;
+      duration+=len;
+      a.push(duration);
+    }
+    ticks.push(a);
+    bars[m].forEach((p,i)=>{
+      const j=i%8, last=m===34, held=m<32?j<2:i<2;
+      const t=last?a[0]+i*.036:a[i];
+      const off=last?duration-.65:held?a[m<32?i-j+8:16]-.034:a[i+1]+.052;
+      const accent=last?[1.12,.89,.87,.81,.96][i]:[1.08,.82,.94,.88,1,.86,.82,.89][j];
+      events.push({t,p,len:off-t,v:accent*dynamics[m]*(i>=8&&m<32?.94:1)});
+    });
+  }
+  const clock=t=>floor(t/60)+':'+String(floor(t)%60).padStart(2,'0');
+  ui('total').textContent=clock(duration);
+  function find(t){
+    let m=34;
+    while(m>0&&starts[m]>t)m--;
+    const a=ticks[m];
+    let k=0;
+    while(k<15&&a[k+1]<=t)k++;
+    const fraction=clamp((t-a[k])/(a[k+1]-a[k]),0,.99999);
+    return {m,k,x:k+fraction,pass:k<8?0:1};
+  }
+
+  // A small physical piano model. Each pitch is struck once into a cached
+  // buffer of inharmonic, slightly detuned string modes, with a separate damper.
+  let ac,bus,send,verb,runGain,runTime=0,played=0,cursor=0,interval,frame;
+  let playing=false,arming=false, silent=false;
+  const sounds=new Map();
+  function prepare(){
+    const Audio=window.AudioContext||window.webkitAudioContext;
+    if(!Audio)throw Error('No Web Audio');
+    ac=new Audio();
+    bus=ac.createGain();bus.gain.value=.78;
+    const comp=ac.createDynamicsCompressor();
+    comp.threshold.value=-12;comp.knee.value=10;comp.ratio.value=3.2;
+    comp.attack.value=.009;comp.release.value=.22;
+    bus.connect(comp);comp.connect(ac.destination);
+    const impulse=ac.createBuffer(2,floor(ac.sampleRate*1.9),ac.sampleRate);
+    let seed=1294;
+    const noise=()=>((seed=Math.imul(seed,1664525)+1013904223|0)>>>0)/2147483648-1;
+    for(let ch=0;ch<2;ch++){
+      const b=impulse.getChannelData(ch);
+      let prev=0;
+      for(let i=0;i<b.length;i++){
+        const s=i/ac.sampleRate-.017;
+        prev=prev*.57+noise()*.43;
+        b[i]=s<0?0:prev*min(1,s*62)*exp(-3.3*s);
+      }
+    }
+    verb=ac.createConvolver();verb.buffer=impulse;
+    send=ac.createGain();send.gain.value=.22;send.connect(verb);verb.connect(bus);
+  }
+  function piano(p){
+    if(sounds.has(p))return sounds.get(p);
+    const sr=24000,n=sr*(p<=60?6:3), f=440*2**((p-69)/12);
+    const b=ac.createBuffer(1,n,sr), data=b.getChannelData(0);
+    const low=clamp((60-p)/24,0,1), high=clamp((p-60)/24,0,1);
+    const stiff=.000139+.00015*high+.000048*low;
+    const modes=[.95-.36*low,.56+.14*low,.30+.13*low,.132+.1*low,.082,.054,.036,.008,.023,.018,.012,.009,.006,.004,.003,.002];
+    for(let i=0;i<modes.length;i++){
+      const h=i+1,hz=h*f*Math.sqrt((1+stiff*h*h)/(1+stiff));
+      if(hz>9200)break;
+      const decay=(.63+high*.53-low*.21)*(1+.35*i+.057*i*i);
+      for(let s=0;s<2;s++){
+        const w=tau*hz*(1+(s?1:-1)*(.00048+.00028*low))/sr;
+        const r=exp(-decay*(s?.78:1.29)/sr), k=2*r*cos(w),r2=r*r;
+        const N=min(n,Math.ceil(9*sr/decay));
+        const level=modes[i]*(s?.37:.63), ph=i*.84+.08*s;
+        let a=sin(ph-w)*level/r,b0=sin(ph)*level;
+        for(let j=0;j<N;j++){
+          data[j]+=b0;
+          const t=k*b0-r2*a;a=b0;b0=t;
+        }
+      }
+    }
+    let z=p*119, filtered=0;
+    for(let i=0;i<n;i++){
+      const t=i/sr;
+      if(i<2600){
+        z=(Math.imul(1664525,z)+1013904223)|0;
+        filtered=filtered*.67+.33*z/2147483648;
+        data[i]+=filtered*.048*exp(-t*53);
+      }
+      data[i]*=min(1,i/(sr*.0045))*min(1,(n-i)/1800)*(.156+.015*low-.02*high);
+    }
+    sounds.set(p,b);return b;
+  }
+  function strike(p,t,len,v,destination,skip=0){
+    const node=ac.createBufferSource(),amp=ac.createGain();
+    node.buffer=piano(p);
+    if(skip>=node.buffer.duration-.03)return;
+    const release=clamp(.46+(60-p)*.006,.31,.62);
+    amp.gain.setValueAtTime(0,t);
+    amp.gain.linearRampToValueAtTime(v,t+.004);
+    amp.gain.setValueAtTime(v,t+max(.006,len));
+    amp.gain.exponentialRampToValueAtTime(.0001,t+max(.006,len)+release);
+    node.connect(amp);
+    if(ac.createStereoPanner){
+      const pan=ac.createStereoPanner();
+      pan.pan.value=clamp((p-59)/82,-.30,.30);
+      amp.connect(pan);pan.connect(destination);
+    }else amp.connect(destination);
+    node.start(t,skip);node.stop(t+max(.006,len)+release+.02);
+  }
+  const timeNow=()=>silent?performance.now()/1000:ac.currentTime;
+  const position=()=>playing?clamp(timeNow()-runTime,played,duration):played;
+  function schedule(){
+    if(!playing||silent)return;
+    const horizon=ac.currentTime+.44;
+    while(cursor<events.length&&runTime+events[cursor].t<=horizon){
+      const e=events[cursor++], t=runTime+e.t, late=max(0,ac.currentTime-t);
+      if(late<e.len-.01)strike(e.p,t+late,e.len-late,e.v,runGain,late);
+    }
+  }
+  function retire(){
+    clearInterval(interval);cancelAnimationFrame(frame);
+    if(runGain){
+      const old=runGain;
+      old.gain.cancelScheduledValues(ac.currentTime);
+      old.gain.setTargetAtTime(0,ac.currentTime,.012);
+      setTimeout(()=>old.disconnect(),150);
+      runGain=null;
+    }
+    playing=false;
+  }
+  function begin(){
+    retire();
+    if(played>=duration-.001)played=0;
+    if(!silent){
+      runGain=ac.createGain();runGain.connect(bus);runGain.connect(send);
+      cursor=find(played).m*16;
+      while(cursor<events.length&&events[cursor].t+events[cursor].len<=played)cursor++;
+      if(events[cursor])piano(events[cursor].p);
+    }
+    runTime=timeNow()+.045-played;playing=true;
+    schedule();
+    if(!silent)interval=setInterval(schedule,66);
+    stateButton();animate();
+  }
+  function stateButton(){
+    const text=playing?'Pause':played>=duration?'Replay':'Play';
+    play.textContent=text;
+  }
+  function pause(){
+    played=position();retire();stateButton();render(played);
+    ui('status').textContent='Paused at bar '+(find(played).m+1);
+  }
+  function animate(){
+    if(!playing)return;
+    const t=position();render(t);
+    if(t>=duration){played=duration;retire();stateButton();ui('status').textContent='End of prelude';return}
+    frame=requestAnimationFrame(animate);
+  }
+  play.addEventListener('click',async()=>{
+    if(arming)return;
+    if(playing){pause();return}
+    arming=true;
+    try{
+      if(!ac)prepare();
+      if(ac.state!=='running')await ac.resume();
+      silent=ac.state!=='running';
+    }catch(e){silent=true}
+    arming=false;
+    ui('error').hidden=!silent;
+    ui('error').textContent=silent?'Audio unavailable in this view. Showing the score silently.':'';
+    begin();
+    ui('status').textContent='Playing from bar '+(find(played).m+1);
+  });
+  barCtl.addEventListener('input',()=>{
+    const m=Number(barCtl.value)-1;
+    played=starts[m];
+    if(playing)begin();else{stateButton();render(played)}
+  });
+  barCtl.addEventListener('change',()=>{
+    ui('status').textContent='Bar '+barCtl.value+', '+ui('wind').textContent;
+  });
+  document.addEventListener('visibilitychange',()=>{if(document.hidden&&playing)pause()});
+  window.addEventListener('pagehide',retire);
+
+  // The torus in space is a drawing of the flat product of the two circles.
+  let yaw=2.42,tilt=.565;
+  const v0=-.64, R=2.45, r=.86, roll=-.115, cr=cos(roll),sr=sin(roll);
+  let W,H,ratio,S,ca,sa,colors,style,mesh,base,cache='',lastRead='',finger=null;
+  const probe=document.createElement('span');
+  probe.hidden=true;root.append(probe);
+  function theme(){
+    const read=key=>{probe.style.color='var(--'+key+')';return getComputedStyle(probe).color};
+    colors={ink:read('foreground'),paper:read('background'),blue:read('path-ink'),orange:read('sound-ink'),sky:read('viz-series-1')};
+    style=getComputedStyle(ui('pass'));
+  }
+  function layer(){
+    const c=document.createElement('canvas');c.width=canvas.width;c.height=canvas.height;
+    const ctx=c.getContext('2d');ctx.scale(ratio,ratio);ctx.lineJoin=ctx.lineCap='round';
+    return ctx;
+  }
+  function xyz(u,v){
+    const cu=cos(u),su=sin(u),cv=cos(v),sv=sin(v),a=R+r*cv;
+    const X=a*cu,Y=a*su*sa-r*sv*ca;
+    return {x:W/2+S*(X*cr-Y*sr),y:H/2+S*(X*sr+Y*cr),face:su*cv*ca+sv*sa,depth:a*su*ca+r*sv*sa};
+  }
+  const proj=(j,p)=>xyz(yaw+j*tau/8,v0+p*tau/12);
+  function pathAt(curve,x){
+    const j=clamp(floor(x),0,curve.d.length-1);
+    return proj(x,curve.points[j]+(x-j)*curve.d[j]);
+  }
+  function dot(c,a,r,ink,alpha=1){
+    c.beginPath();c.arc(a.x,a.y,r,0,tau);c.fillStyle=ink;c.globalAlpha=alpha;c.fill();c.globalAlpha=1;
+  }
+  function ring(c,a,r,ink,width,alpha=1){
+    c.beginPath();c.arc(a.x,a.y,r,0,tau);c.strokeStyle=ink;c.lineWidth=width;c.globalAlpha=alpha;c.stroke();c.globalAlpha=1;
+  }
+  function ribbon(c,path,color,w,alpha,dashes=[]){
+    c.globalAlpha=alpha;c.strokeStyle=color;c.lineWidth=w;c.setLineDash(dashes);c.stroke(path);c.globalAlpha=1;c.setLineDash([]);
+  }
+  function section(fn,a,b,n){
+    const fore=new Path2D(),back=new Path2D();let prev=fn(a);
+    for(let k=1;k<=n;k++){
+      const q=fn(a+(b-a)*k/n),dst=prev.face+q.face<0?back:fore;
+      dst.moveTo(prev.x,prev.y);dst.lineTo(q.x,q.y);prev=q;
+    }
+    return [back,fore];
+  }
+  function buildMesh(){
+    ca=cos(tilt);sa=sin(tilt);
+    S=min((W-28)/(2*(R+r)),(H-30)/(2*(R*Math.hypot(sr,cr*sa)+r)));
+    const c=layer();mesh=c.canvas;
+    // A soft highlight on the upper surface keeps the rear grid legible.
+    function axis(dx,dy){
+      const p=new Path2D();
+      for(let i=0;i<=200;i++){
+        const u=i*tau/200,X=R*cos(u),Y=R*sin(u)*sa;
+        p.lineTo(W/2+S*(X*cr-Y*sr+dx*r),H/2+S*(X*sr+Y*cr+dy*r));
+      }
+      p.closePath();return p;
+    }
+    const core=axis(0,0);
+    ribbon(c,core,colors.ink,r*2*S,.115);
+    ribbon(c,core,colors.sky,r*2*S,.09);
+    for(let k=1;k<=18;k++){
+      const f=k/19;
+      ribbon(c,axis(-.20*f,-.92*f),colors.paper,2*r*S*(1-f),.117);
+    }
+    const meridians=W<470?48:80,parallels=W<470?24:48;
+    for(let i=0;i<meridians;i++){
+      const bold=i%(meridians/8)===0;
+      const [back,front]=section(v=>xyz(yaw+i*tau/meridians,v),0,tau,96);
+      ribbon(c,back,colors.ink,.6,bold?.105:.04);
+      ribbon(c,front,colors.ink,bold?1.05:.64,bold?.34:.145);
+    }
+    for(let i=0;i<parallels;i++){
+      const main=i%(parallels/12)===0;
+      const [back,front]=section(u=>xyz(u,v0+i*tau/parallels),0,tau,208);
+      ribbon(c,back,colors.ink,.55,main?.075:.026);
+      ribbon(c,front,colors.ink,main?.84:.59,main?.235:.105);
+    }
+    for(let j=0;j<8;j++)for(let p=0;p<12;p++){
+      const a=proj(j,p);
+      if(a.face>0)dot(c,a,W<470?.85:1.18,colors.ink,.32);
+    }
+    cache='';
+  }
+  function curveStroke(c,fn,a,b,alpha=1){
+    const front=new Path2D(),back=new Path2D();
+    const n=Math.ceil((b-a)*46);
+    let prev=fn(a),old;
+    for(let i=1;i<=n;i++){
+      const v=fn(a+i*(b-a)/n),p=v.face+prev.face>=0?front:back;
+      if(p!==old)p.moveTo(prev.x,prev.y);
+      p.lineTo(v.x,v.y);prev=v;old=p;
+    }
+    const w=W<470?2.45:3.15;
+    ribbon(c,back,colors.paper,w+1.5,.67*alpha);
+    ribbon(c,back,colors.blue,w*.82,.59*alpha,[3.5,4.5]);
+    ribbon(c,front,colors.paper,w+2.5,.94*alpha);
+    ribbon(c,front,colors.sky,w+4,.09*alpha);
+    ribbon(c,front,colors.blue,w,alpha);
+  }
+  const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+  let points=[];
+  function placeLabels(c,curve,phase){
+    const compact=W<475,size=clamp(parseFloat(style.fontSize),12,16);
+    c.font='500 '+size+'px '+style.fontFamily;
+    c.textAlign='center';c.textBaseline='middle';c.lineJoin='round';
+    const placed=[],bounds=points.map(p=>({...p,w:c.measureText(p.label).width/2+2,h:size*.6}));
+    const samples=Array.from({length:96},(_,i)=>curve.chord?proj(0,12*i/96):pathAt(curve,phase+i/96*min(8,curve.d.length-phase)));
+    for(const p of bounds){
+      let best,minimum=Infinity;
+      for(const off of [0,9,17,28,40]){
+        for(let j=0;j<16;j++){
+          const theta=tau*j/16,dx=cos(theta),dy=sin(theta);
+          const l={x:p.x+dx*(p.w+(compact?12:16)+off),y:p.y+dy*(p.h+(compact?11:16)+off),w:p.w,h:p.h};
+          if(l.x-l.w<1||l.x+l.w>W-1||l.y-l.h<1||l.y+l.h>H-1)continue;
+          let cost=off*.64-3*(dx*(p.x-W/2)+dy*(p.y-H/2))/W;
+          const hits=(q,w,h)=>abs(q.x-l.x)<w+l.w&&abs(q.y-l.y)<h+l.h;
+          for(const q of placed)if(hits(q,q.w+3,q.h+3))cost+=3000;
+          for(const q of points)if(hits(q,compact?8:11,compact?8:11))cost+=250;
+          for(const q of samples)if(hits(q,2,2))cost+=4;
+          if(cost<minimum){best=l;minimum=cost}
+        }
+      }
+      if(!best||minimum>=240)continue;
+      placed.push(best);
+      if(distance(p,best)>p.w+21){
+        c.beginPath();c.moveTo(p.x,p.y);c.lineTo(best.x,best.y);c.strokeStyle=colors.ink;
+        c.globalAlpha=.36;c.lineWidth=.7;c.stroke();c.globalAlpha=1;
+      }
+      c.strokeStyle=colors.paper;c.lineWidth=4;c.strokeText(p.label,best.x,best.y);
+      c.fillStyle=colors.ink;c.fillText(p.label,best.x,best.y);
+    }
+  }
+  function buildBase(m,pass){
+    const c=layer(),curve=curves[m],phase=curve.loop?0:pass*8;
+    c.drawImage(mesh,0,0,W,H);
+    if(curve.chord){
+      curveStroke(c,x=>proj(0,x),0,12);
+      points=curve.points.map((p,i)=>({...proj(0,p),label:i?pitch(p):'C₂ C₃ C₄'}));
+    }else{
+      if(curve.loop)curveStroke(c,x=>pathAt(curve,x),0,8);
+      else{
+        curveStroke(c,x=>pathAt(curve,x),pass?0:8,pass?8:15,.26);
+        curveStroke(c,x=>pathAt(curve,x),phase,pass?15:8);
+      }
+      points=bars[m].slice(phase,phase+8).map((p,j)=>({...proj(j,p),label:pitch(p)}));
+    }
+    placeLabels(c,curve,phase);
+    for(const p of points){
+      const rad=W<475?4:5.3;
+      dot(c,p,rad+1.6,colors.paper);
+      if(p.face>0)dot(c,p,rad,colors.blue);
+      else ring(c,p,rad-.8,colors.blue,1.8,.9);
+    }
+    base=c.canvas;
+  }
+  function render(t){
+    if(!mesh)return;
+    const {m,k,x,pass}=find(t),curve=curves[m],j=k%8;
+    const key=m+'-'+(curve.loop?0:pass);
+    if(key!==cache){buildBase(m,pass);cache=key}
+    const id=m+'-'+k+'-'+floor(t);
+    if(id!==lastRead){
+      lastRead=id;
+      ui('bar').textContent=m+1;barCtl.value=m+1;
+      ui('time').textContent=clock(t);
+      ui('note').textContent=curve.chord?'C · E · G':pitch(bars[m][k]);
+      ui('pass').textContent=curve.chord?'Fermata':curve.loop?'Pass '+(pass+1)+' of 2':'Half '+(pass+1)+' of 2';
+      ui('wind').textContent=curve.chord?'Final chord':curve.loop?winding(curve.w):'Open path';
+      canvas.setAttribute('aria-label','Bar '+(m+1)+'. '+(curve.chord?'Sustained final chord':curve.loop?winding(curve.w):'Open path')+'. '+(curve.chord?bars[m]:bars[m].slice(pass*8,pass*8+8)).map(spelled).join(', ')+'. Drag or use the arrow keys to rotate the torus.');
+    }
+    g.clearRect(0,0,W,H);g.drawImage(base,0,0,W,H);
+    const small=W<475,rad=small?5.1:6.7;
+    function mark(a,pulse){
+      dot(g,a,rad*(2.15+pulse*.8),colors.orange,.17);
+      ring(g,a,rad*(1.65+.38*pulse),colors.orange,1.3,.75);
+      dot(g,a,rad+1.7,colors.paper);dot(g,a,rad,colors.orange);
+    }
+    if(curve.chord){points.forEach(p=>mark(p,0));return}
+    // The two bass entries remain depressed while the upper voice moves.
+    const held=curve.loop?j:k;
+    for(let n=0;n<min(2,held);n++){
+      const a=curve.loop||pass===0?points[n]:proj(n,bars[m][n]);
+      dot(g,a,rad*.95,colors.paper);
+      ring(g,a,rad*.85,colors.orange,2.1);
+      dot(g,a,rad*.34,colors.orange);
+    }
+    const u=curve.loop?x%8:min(15,x);
+    if(!reduced.matches&&playing){
+      const tail=curve.loop?min(x,.72):min(u,.72);
+      let prev=pathAt(curve,curve.loop?mod(u-tail,8):u-tail);
+      for(let i=1;i<=30;i++){
+        const v=u-tail*(1-i/30),p=pathAt(curve,curve.loop?mod(v,8):v);
+        g.beginPath();g.moveTo(prev.x,prev.y);g.lineTo(p.x,p.y);
+        g.strokeStyle=colors.orange;g.lineWidth=(small?2.7:3.8)*(.52+i/50);
+        g.globalAlpha=(i/30)**1.3;g.stroke();prev=p;
+      }
+      g.globalAlpha=1;
+      const head=pathAt(curve,u);
+      dot(g,head,rad*.8,colors.paper);dot(g,head,rad*.6,colors.orange);
+    }
+    mark(points[j],!playing||reduced.matches?0:exp(-5*(x-k)));
+  }
+  function resize(){
+    W=canvas.getBoundingClientRect().width;
+    if(!W)return;
+    H=round(clamp(.66*W+16,244,474));
+    ratio=clamp(window.devicePixelRatio||1,1,3);
+    canvas.style.height=H+'px';canvas.width=round(W*ratio);canvas.height=round(H*ratio);
+    g.setTransform(ratio,0,0,ratio,0,0);g.lineJoin=g.lineCap='round';
+    theme();buildMesh();render(position());
+  }
+  canvas.addEventListener('keydown',e=>{
+    if(e.key==='ArrowLeft')yaw+=.12;
+    else if(e.key==='ArrowRight')yaw-=.12;
+    else if(e.key==='ArrowUp')tilt=clamp(tilt-.12,-1.54,1.54);
+    else if(e.key==='ArrowDown')tilt=clamp(tilt+.12,-1.54,1.54);
+    else return;
+    e.preventDefault();buildMesh();render(position());
+  });
+  canvas.addEventListener('pointerdown',e=>{
+    if(finger||e.button!==0)return;
+    finger={id:e.pointerId,x:e.clientX,y:e.clientY,yaw,tilt};
+    canvas.setPointerCapture(e.pointerId);
+  });
+  let pending=0;
+  canvas.addEventListener('pointermove',e=>{
+    if(finger?.id!==e.pointerId)return;
+    yaw=finger.yaw-(e.clientX-finger.x)*5/W;
+    tilt=clamp(finger.tilt+(e.clientY-finger.y)*3/H,-1.54,1.54);
+    if(!pending)pending=requestAnimationFrame(()=>{pending=0;buildMesh();render(position())});
+  });
+  canvas.addEventListener('lostpointercapture',()=>{finger=null});
+  new ResizeObserver(()=>{if(abs(canvas.getBoundingClientRect().width-W)>.1)resize()}).observe(root);
+  new MutationObserver(resize).observe(document.documentElement,{attributes:true,attributeFilter:['class','style','data-theme']});
+  matchMedia('(prefers-color-scheme:dark)').addEventListener('change',resize);
+  resize();
+  document.fonts.ready.then(resize);
+})();
+</script>
+</body>
+</html>
