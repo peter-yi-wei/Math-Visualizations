@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Mathematics in Motion by Peter Yi Wei. Explore eight interactive projects connecting algebraic curves, musical scores, and visual art.">
+  <title>Mathematics in Motion — Peter Yi Wei</title>
+  <link rel="icon" href="./mark.svg" type="image/svg+xml">
+  <link rel="preload" as="font" href="./fonts/newsreader.woff2" type="font/woff2" crossorigin>
+  <link rel="preload" as="font" href="./fonts/newsreader-italic.woff2" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="./style.css">
+  <script>
+    try {
+      if (localStorage.getItem('motion-theme') === 'dark') document.documentElement.dataset.theme = 'dark';
+    } catch {}
+  </script>
+  <script defer src="./projects/mathematical-shanshui/poly.js"></script>
+  <script defer src="./projects/mathematical-shanshui/cover.js"></script>
+  <script defer src="./projects/mathematical-shanshui/geometry.js"></script>
+  <script defer src="./projects/mathematical-shanshui/pine.js"></script>
+  <script defer src="./projects/mathematical-shanshui/inscription.js"></script>
+  <script defer src="./projects/mathematical-shanshui/landscape.js"></script>
+  <script defer src="./projects/real-brill-noether/models.js"></script>
+  <script defer src="./projects/real-brill-noether/geometry.js"></script>
+  <script defer src="./projects/real-brill-noether/contour.js"></script>
+  <script defer src="./projects/elliptic-beats/ec.js"></script>
+  <script defer src="./projects/one-thread/loops.js"></script>
+  <script defer src="./surfaces.js"></script>
+  <script defer src="./curves.js"></script>
+  <script defer src="./app.js"></script>
+</head>
+
+<body id="top">
+  <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="diagonal" viewBox="0 0 24 24"><path d="M5 19 19 5M5 5h14v14"/></symbol>
+    <symbol id="down" viewBox="0 0 24 24"><path d="M12 3v18m-7-7 7 7 7-7"/></symbol>
+    <symbol id="moon" viewBox="0 0 24 24"><path d="M20.8 14A9 9 0 0 1 10 3.2 9 9 0 1 0 20.8 14Z"/></symbol>
+    <symbol id="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></symbol>
+    <symbol id="left" viewBox="0 0 24 24"><path d="m14.5 5-7 7 7 7"/></symbol>
+    <symbol id="right" viewBox="0 0 24 24"><path d="m9.5 5 7 7-7 7"/></symbol>
+    <symbol id="pause" viewBox="0 0 24 24"><path d="M7 5h3v14H7zm7 0h3v14h-3z" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="play" viewBox="0 0 24 24"><path d="m7 5 12 7-12 7Z" fill="currentColor"/></symbol>
+    <symbol id="close" viewBox="0 0 24 24"><path d="m5 5 14 14M19 5 5 19"/></symbol>
+    <symbol id="reset" viewBox="0 0 24 24"><path d="M4 11a8 8 0 1 1 1 5m-1-5V5m0 6h6"/></symbol>
+  </svg>
+
+  <header class="site-header wrap">
+    <a href="#top" class="brand"><img src="./mark.svg" alt="" width="42" height="42">Peter Yi Wei</a>
+    <nav aria-label="Main">
+      <a href="#collection">Collection</a>
+      <a href="#about">About</a>
+      <a class="github" href="https://github.com/peter-yi-wei/Math-Visualizations" target="_blank" rel="noopener">GitHub <svg aria-hidden="true"><use href="#diagonal"/></svg></a>
+      <button type="button" class="icon-button" id="theme" aria-label="Switch to dark mode"><svg aria-hidden="true"><use href="#moon"/></svg></button>
+    </nav>
+  </header>
+
+  <main class="wrap">
+    <section class="intro" aria-labelledby="title">
+      <div class="headline">
+        <h1 id="title">Mathematics <em>in Motion</em></h1>
+        <p>A collection of interactive visualizations exploring the geometry of curves, music, and art.</p>
+        <a class="explore" href="#collection">Explore collection <svg aria-hidden="true"><use href="#down"/></svg></a>
+      </div>
+      <figure class="featured">
+        <div class="stage">
+          <canvas id="hero" tabindex="0" role="img" aria-label="Forma, a genus-two surface" aria-describedby="rotate-help"></canvas>
+          <span id="rotate-help" class="hint">Drag or use arrow keys to rotate</span>
+        </div>
+        <figcaption>
+          <button id="figure-link" type="button" aria-haspopup="dialog" aria-live="polite">
+            <span class="fig-number">Fig. 01</span>
+            <span class="fig-name">Forma</span>
+          </button>
+          <div class="playback">
+            <button class="icon-button" id="prev" type="button" aria-label="Previous figure"><svg aria-hidden="true"><use href="#left"/></svg></button>
+            <button class="icon-button toggle" id="hero-toggle" type="button" aria-label="Pause animation"><svg aria-hidden="true"><use href="#pause"/></svg></button>
+            <button class="icon-button" id="next" type="button" aria-label="Next figure"><svg aria-hidden="true"><use href="#right"/></svg></button>
+          </div>
+        </figcaption>
+      </figure>
+    </section>
+
+    <section id="collection" aria-labelledby="collection-title">
+      <div class="section-heading">
+        <h2 id="collection-title">Collection</h2>
+        <div class="filters" role="group" aria-label="Filter visualizations">
+          <button type="button" aria-pressed="true">All</button>
+          <button type="button" aria-pressed="false">Geometry</button>
+          <button type="button" aria-pressed="false">Music</button>
+          <button type="button" aria-pressed="false">Art</button>
+        </div>
+      </div>
+      <div id="gallery"></div>
+      <noscript>Enable JavaScript to view and interact with the eight visualizations.</noscript>
+    </section>
+
+    <section id="about" aria-labelledby="about-title">
+      <h2 id="about-title">About</h2>
+      <div>
+        <p><em>Mathematics in Motion</em> is a collection of interactive mathematical visualizations by Peter Yi Wei.</p>
+        <p>How does a melody wind around a torus? Where does a mountain appear when you slice a complex curve? Select a drawing for an interactive preview, or follow its title to open the full project.</p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="wrap">
+    <span>© Peter Yi Wei</span>
+    <a class="github" href="https://github.com/peter-yi-wei/Math-Visualizations" target="_blank" rel="noopener">GitHub <svg aria-hidden="true"><use href="#diagonal"/></svg></a>
+    <a class="back" href="#top">Back to top <svg aria-hidden="true"><use href="#down"/></svg></a>
+  </footer>
+
+  <template id="card">
+    <article class="study">
+      <button class="art" type="button" aria-haspopup="dialog"><canvas aria-hidden="true"></canvas><span class="preview-tag">Preview</span></button>
+      <a class="card-label"><span class="study-name"></span><svg aria-hidden="true"><use href="#diagonal"/></svg></a>
+      <p class="category"></p>
+    </article>
+  </template>
+
+  <dialog aria-labelledby="study-title" aria-describedby="explanation">
+    <div class="detail">
+      <div class="detail-header">
+        <h2 id="study-title"></h2>
+        <button class="icon-button" type="button" id="dismiss" aria-label="Close visualization" autofocus><svg aria-hidden="true"><use href="#close"/></svg></button>
+      </div>
+      <div class="art"><canvas id="large" role="img"></canvas></div>
+      <div class="tools">
+        <button class="icon-button toggle" id="study-toggle" type="button" aria-label="Pause animation"><svg aria-hidden="true"><use href="#pause"/></svg></button>
+        <button class="icon-button" id="restore" type="button" aria-label="Reset visualization" title="Reset visualization"><svg aria-hidden="true"><use href="#reset"/></svg></button>
+        <label for="parameter"></label>
+        <input type="range" id="parameter">
+        <output for="parameter" id="value"></output>
+      </div>
+      <p id="explanation"></p>
+      <div class="detail-end">
+        <div id="formula"></div>
+        <a class="explore" id="open-project">Open project <svg aria-hidden="true"><use href="#diagonal"/></svg></a>
+      </div>
+    </div>
+  </dialog>
+</body>
+</html>

@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-24 -24 48 48" fill="none" stroke="#294dc1" stroke-width="1.35">
+  <defs>
+    <ellipse id="loop" cx="0" cy="-9.9" rx="7.7" ry="12.5"/>
+    <g id="quarter">
+      <use href="#loop"/>
+      <use href="#loop" transform="rotate(22.5)"/>
+      <use href="#loop" transform="rotate(45)"/>
+      <use href="#loop" transform="rotate(67.5)"/>
+    </g>
+  </defs>
+  <use href="#quarter"/>
+  <use href="#quarter" transform="rotate(90)"/>
+  <use href="#quarter" transform="rotate(180)"/>
+  <use href="#quarter" transform="rotate(270)"/>
+</svg>
