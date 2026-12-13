@@ -7,8 +7,8 @@
       colors: ['#eaedf9', '#2c4bbc', '#202a45', '#b2c1ff'],
       parameter: 'Genus', min: 0, max: 2, value: 2,
       summary: 'Hear how points on a Riemann surface turn a melody into chords.',
-      text: 'Genus counts the handles on a surface. Change it here, then open Forma to explore Chopin’s Prelude in A major. Four points on a double torus map to one point on the sphere. Each contributes a note to the chord.',
-      formula: 'Euler characteristic χ = 2 − 2g'
+      text: 'The blue point carries the melody of Chopin’s Prelude in A major. Three more points share its image on the sphere and add the harmony. Tap a colored point or key to hear its pitch.',
+      formula: 'f(M) = f(P₁) = f(P₂) = f(P₃)'
     },
     'mathematical-shanshui': {
       name: 'Mathematical Shanshui', topics: ['Art', 'Geometry'],
@@ -49,6 +49,7 @@
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
   const dialog = $('dialog');
   const slider = $('#parameter');
+  const sound = $('#sound');
   const featured = Object.keys(studies).filter(key => studies[key].surface);
   let selected = 0;
 
@@ -64,12 +65,36 @@
     element.style.setProperty('--shade', shade);
   }
 
+  // Audio is confined to the open Forma dialog and starts only on request.
+  let sounding = null;
+  function silence() {
+    if (sounding) Recital.player.cancelLive();
+    sounding = null;
+  }
+
+  function setSound(on) {
+    sound.setAttribute('aria-pressed', String(on));
+    sound.querySelector('use').setAttribute('href', on ? '#speaker' : '#muted');
+    if (!on) silence();
+  }
+
+  function playChord(chord) {
+    if (sounding === chord || sound.getAttribute('aria-pressed') !== 'true') return;
+    const { player } = Recital;
+    if (!sounding) player.beginLive();
+    const start = Math.max(0, player.liveTime + .025);
+    const notes = chord.notes.map((p, i) => [start, p, FormaPreview.step * .75, i ? 46 : 64, i === 0 ? 1 : 0]);
+    player.liveNotes(notes, { bpm: 60, group: 2 });
+    sounding = chord;
+  }
+
   const views = [];
   const visibility = new IntersectionObserver(entries => {
     for (const entry of entries) {
       const view = views.find(v => v.canvas === entry.target);
       view.visible = entry.isIntersecting;
       view.previous = null;
+      if (view === detail && !view.visible) silence();
       if (view.toggle) view.render();
     }
     schedule();
@@ -106,7 +131,7 @@
       this.setStudy(key);
       if (toggle) {
         toggle.addEventListener('click', () => this.play(!this.playing));
-        this.enableRotation();
+        if (canvas.id) this.enableRotation();
       }
       views.push(this);
       visibility.observe(canvas);
@@ -119,21 +144,38 @@
       this.time = this.yaw = this.pitch = 0;
       this.drag = null;
       this.previous = null;
-      if (this.toggle) {
+      this.music = null;
+      this.solo = null;
+      if (this.toggle && this.canvas.id) {
         const { name, surface } = studies[key];
         this.canvas.setAttribute('aria-label', name + (surface && this.canvas.id === 'large' ? '. Drag or use arrow keys to rotate.' : ''));
         if (surface) this.canvas.tabIndex = 0;
         else this.canvas.removeAttribute('tabindex');
         this.play(this.playing ?? !motion.matches);
+      } else if (this.toggle) {
+        this.play(!motion.matches);
       }
       if (this.visible) this.render();
     }
 
     play(playing) {
       this.playing = playing;
+      if (playing) this.solo = null;
       this.previous = null;
-      if (this.toggle) icon(this.toggle, playing ? 'pause' : 'play', playing ? 'Pause animation' : 'Play animation');
+      if (this.toggle) {
+        const name = this.canvas.id ? 'animation' : 'Forma preview';
+        icon(this.toggle, playing ? 'pause' : 'play', (playing ? 'Pause ' : 'Play ') + name);
+      }
+      if (this.canvas.id === 'large' && !playing) silence();
       schedule();
+    }
+
+    hearNote(i) {
+      if (!this.music || i < 0) return;
+      this.play(false);
+      this.solo = i;
+      this.render();
+      Recital.player.preview([this.music.chord.notes[i]]);
     }
 
     render() {
@@ -155,10 +197,19 @@
       const paper = isHero ? (theme ? '#131721' : '#fbfaf7') : colors[theme];
       const color = isHero ? (theme ? '#9cafff' : '#234ad0') : colors[theme + 1];
       if (surface) {
-        const padX = isHero ? 0.025 : 0.074;
-        const padY = isHero ? 0.015 : 0.105;
+        const padX = isHero ? 0.025 : key === 'forma' ? 0 : 0.074;
+        const padY = isHero ? 0.015 : key === 'forma' ? 0 : 0.105;
         ctx.translate(w * padX, h * padY);
-        drawSurface(ctx, key, w * (1 - 2 * padX), h * (1 - 2 * padY), time, value, color, paper, this.yaw, this.pitch);
+        const music = drawSurface(ctx, key, w * (1 - 2 * padX), h * (1 - 2 * padY),
+          time, value, color, paper, this.yaw, this.pitch, !!theme, this.solo);
+        if (music && canvas.id === 'large') {
+          if (this.music?.chord !== music.chord) {
+            const notes = music.chord.notes.map(Pencils.pitchName).join(', ');
+            canvas.setAttribute('aria-label', 'Forma. ' + notes + '. Press 1 through 4 to hear each note. Drag or use arrow keys to rotate.');
+          }
+          if (this.playing && dialog.open && !document.hidden) playChord(music.chord);
+          this.music = music;
+        }
       } else {
         drawCurve(ctx, key, w, h, time, value, color, paper);
       }
@@ -177,12 +228,19 @@
         this.pitch = this.drag.pitch + (e.clientY - this.drag.y) / 105;
         this.render();
       });
+      canvas.addEventListener('pointerup', e => {
+        if (!this.music || !this.drag || !canvas.hasPointerCapture(e.pointerId)) return;
+        if (Math.hypot(e.clientX - this.drag.x, e.clientY - this.drag.y) > 6) return;
+        const box = canvas.getBoundingClientRect();
+        this.hearNote(this.music.hit(e.clientX - box.left, e.clientY - box.top));
+      });
       canvas.addEventListener('lostpointercapture', () => {
         this.drag = null;
         schedule();
       });
       canvas.addEventListener('keydown', e => {
-        if (e.key === 'ArrowUp') this.pitch -= 0.12;
+        if (this.music && /^[1-4]$/.test(e.key)) this.hearNote(Number(e.key) - 1);
+        else if (e.key === 'ArrowUp') this.pitch -= 0.12;
         else if (e.key === 'ArrowDown') this.pitch += 0.12;
         else if (e.key === 'ArrowLeft') this.yaw -= 0.12;
         else if (e.key === 'ArrowRight') this.yaw += 0.12;
@@ -197,6 +255,24 @@
   const hero = new Figure($('#hero'), featured[0], $('#hero-toggle'));
   const detail = new Figure($('#large'), featured[0], $('#study-toggle'));
 
+  $('#next-chord').onclick = () => {
+    detail.play(false);
+    detail.solo = null;
+    detail.time += FormaPreview.step - detail.time % FormaPreview.step;
+    detail.render();
+    if (detail.music && sound.getAttribute('aria-pressed') === 'true') Recital.player.preview(detail.music.chord.notes);
+  };
+
+  sound.onclick = () => {
+    const on = sound.getAttribute('aria-pressed') !== 'true';
+    setSound(on);
+    if (on) {
+      detail.time -= detail.time % FormaPreview.step;
+      detail.play(true);
+      detail.render();
+    }
+  };
+
   function changeFigure(offset) {
     selected = (selected + offset + featured.length) % featured.length;
     hero.setStudy(featured[selected]);
@@ -208,8 +284,15 @@
   $('#figure-link').onclick = () => openStudy(hero.key);
 
   function updateParameter() {
+    if (detail.key === 'forma' && detail.value !== slider.valueAsNumber) silence();
     detail.value = slider.valueAsNumber;
     $('#value').value = slider.value;
+    if (detail.key === 'forma') {
+      detail.solo = null;
+      const rule = detail.value === 0 ? 'On the sphere, latitude determines the pitch class.'
+        : 'One turn around the tube passes through all twelve pitch classes.';
+      $('#explanation').textContent = rule + ' ' + studies.forma.text;
+    }
     detail.render();
   }
   slider.oninput = updateParameter;
@@ -217,6 +300,7 @@
   function openStudy(key) {
     const { name, text, formula, min, max, value, parameter } = studies[key];
     $('#study-title').textContent = name;
+    sound.hidden = $('#next-chord').hidden = key !== 'forma';
     $('#explanation').textContent = text;
     const parts = formula.split(' ').map(term => {
       const span = document.createElement('span');
@@ -245,7 +329,13 @@
   dialog.addEventListener('click', e => {
     if (e.target === dialog) dialog.close();
   });
-  dialog.addEventListener('close', schedule);
+  dialog.addEventListener('close', () => {
+    setSound(false);
+    schedule();
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) silence();
+  });
 
   function projectURL(key) {
     return './projects/' + key + '/';
@@ -260,15 +350,24 @@
     card.dataset.topics = topics.join(' ');
     palette(card, key);
     $('#gallery').append(card);
-    const preview = new Figure(card.querySelector('canvas'), key);
-    card.addEventListener('pointerenter', e => {
-      if (!motion.matches && e.pointerType === 'mouse') preview.play(true);
-    });
-    card.addEventListener('pointerleave', () => preview.play(false));
-    card.querySelector('.art').addEventListener('click', () => {
-      preview.play(false);
-      openStudy(key);
-    });
+    const art = card.querySelector('.art');
+    if (key === 'forma') {
+      const toggle = $('#study-toggle').cloneNode(true);
+      toggle.id = 'forma-toggle';
+      art.after(toggle);
+      new Figure(card.querySelector('canvas'), key, toggle);
+      art.addEventListener('click', () => openStudy(key));
+    } else {
+      const preview = new Figure(card.querySelector('canvas'), key);
+      card.addEventListener('pointerenter', e => {
+        if (!motion.matches && e.pointerType === 'mouse') preview.play(true);
+      });
+      card.addEventListener('pointerleave', () => preview.play(false));
+      art.addEventListener('click', () => {
+        preview.play(false);
+        openStudy(key);
+      });
+    }
   }
 
   const filters = document.querySelectorAll('.filters button');

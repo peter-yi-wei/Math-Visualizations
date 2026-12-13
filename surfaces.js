@@ -1,5 +1,5 @@
 // Line studies of the three Forma surfaces and Bach's pitch/time torus.
-// The full projects keep their own cameras, scores, and sound engines.
+// The featured figure stays a pure wireframe. The Forma previews add a score.
 (() => {
   'use strict';
   const { sin, cos, sqrt, hypot, PI } = Math;
@@ -88,13 +88,14 @@
     }
   }
 
-  window.drawSurface = (ctx, key, w, h, time, value, color, paper, yaw, pitch) => {
+  window.drawSurface = (ctx, key, w, h, time, value, color, paper, yaw, pitch, dark, solo) => {
     const bach = key === 'bach-on-a-torus';
+    const musical = !bach && ctx.canvas.id !== 'hero';
     const genus = bach ? 1 : value;
     const { points, projected: p, stride, blocks } = meshFor(genus, bach);
     const spin = yaw + (genus === 2 ? 0.22 * sin(time * 0.32) : time * 0.2);
     const tilt = pitch + (genus === 2 ? 0.76 : 1) + 0.13 * sin(time * 0.4);
-    const roll = (genus === 2 ? -0.56 : -0.24) + 0.12 * sin(time * 0.28);
+    const roll = (genus === 2 ? (musical ? -0.35 : -0.56) : -0.24) + 0.12 * sin(time * 0.28);
     const c = cos(spin), s = sin(spin), ct = cos(tilt), st = sin(tilt), cr = cos(roll), sr = sin(roll);
     const xx = cr*c - sr*ct*s, xy = -cr*s - sr*ct*c, xz = sr*st;
     const yx = sr*c + cr*ct*s, yy = -sr*s + cr*ct*c, yz = -cr*st;
@@ -108,13 +109,14 @@
       mx = Math.max(mx, Math.abs(p[i]));
       my = Math.max(my, Math.abs(p[i+1]));
     }
-    const scale = Math.min(w / (2 * mx), h / (2 * my));
+    const scale = musical ? Math.min(.39 * w / mx, .31 * h / my) : Math.min(w / (2 * mx), h / (2 * my));
+    const cx = w / 2, cy = h * (musical ? .402 : .5);
     ctx.save();
-    ctx.translate(w / 2, h / 2);
+    ctx.translate(cx, cy);
     ctx.scale(scale, scale);
     ctx.strokeStyle = color;
     ctx.lineJoin = 'round';
-    ctx.lineWidth = Math.max(0.5, Math.min(1.05, h / 420)) / scale;
+    ctx.lineWidth = Math.max(0.5, Math.min(1.05, h / (musical ? 520 : 420))) / scale;
 
     // Paint each sheet in small patches, ordered from back to front.
     for (const patch of blocks) patch.z = p[3 * (patch.start + 3 * stride + 4) + 2];
@@ -148,5 +150,12 @@
     ctx.globalAlpha = 1;
     if (bach) bachPath(ctx, project, value, scale, time, color, paper);
     ctx.restore();
+    if (musical) {
+      const screen = point => {
+        const [x, y] = project(...point.vec);
+        return [cx + scale * x, cy + scale * y];
+      };
+      return FormaPreview.draw(ctx, w, h, time, genus, screen, paper, dark, solo);
+    }
   };
 })();

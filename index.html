@@ -24,6 +24,15 @@
   <script defer src="./projects/real-brill-noether/geometry.js"></script>
   <script defer src="./projects/real-brill-noether/contour.js"></script>
   <script defer src="./projects/elliptic-beats/ec.js"></script>
+  <script defer src="./projects/forma/scores.js"></script>
+  <script defer src="./projects/forma/music.js"></script>
+  <script defer src="./projects/forma/surfaces.js"></script>
+  <script defer src="./projects/forma/elliptic.js"></script>
+  <script defer src="./projects/forma/pencils.js"></script>
+  <script defer src="./projects/forma/roots.js"></script>
+  <script defer src="./projects/forma/voices.js"></script>
+  <script defer src="./projects/forma/brill.js"></script>
+  <script defer src="./forma-preview.js"></script>
   <script defer src="./surfaces.js"></script>
   <script defer src="./curves.js"></script>
   <script defer src="./app.js"></script>
@@ -39,8 +48,11 @@
     <symbol id="right" viewBox="0 0 24 24"><path d="m9.5 5 7 7-7 7"/></symbol>
     <symbol id="pause" viewBox="0 0 24 24"><path d="M7 5h3v14H7zm7 0h3v14h-3z" fill="currentColor" stroke="none"/></symbol>
     <symbol id="play" viewBox="0 0 24 24"><path d="m7 5 12 7-12 7Z" fill="currentColor"/></symbol>
+    <symbol id="step" viewBox="0 0 24 24"><path d="m6 6 9 6-9 6Z" fill="currentColor"/><path d="M18 6v12"/></symbol>
     <symbol id="close" viewBox="0 0 24 24"><path d="m5 5 14 14M19 5 5 19"/></symbol>
     <symbol id="reset" viewBox="0 0 24 24"><path d="M4 11a8 8 0 1 1 1 5m-1-5V5m0 6h6"/></symbol>
+    <symbol id="speaker" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/></symbol>
+    <symbol id="muted" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 9l6 6m0-6-6 6"/></symbol>
   </svg>
 
   <header class="site-header wrap">
@@ -125,7 +137,9 @@
       <div class="art"><canvas id="large" role="img"></canvas></div>
       <div class="tools">
         <button class="icon-button toggle" id="study-toggle" type="button" aria-label="Pause animation"><svg aria-hidden="true"><use href="#pause"/></svg></button>
+        <button class="icon-button" id="next-chord" type="button" aria-label="Next chord" title="Next chord" hidden><svg aria-hidden="true"><use href="#step"/></svg></button>
         <button class="icon-button" id="restore" type="button" aria-label="Reset visualization" title="Reset visualization"><svg aria-hidden="true"><use href="#reset"/></svg></button>
+        <button id="sound" type="button" aria-pressed="false" hidden><svg aria-hidden="true"><use href="#muted"/></svg>Sound</button>
         <label for="parameter"></label>
         <input type="range" id="parameter">
         <output for="parameter" id="value"></output>
