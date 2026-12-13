@@ -2,10 +2,8 @@
 'use strict';
 const P=Math.PI, T=2*P, {cos,sin,max,min,floor,abs,sqrt,hypot,round}=Math;
 const clamp=(x,a,b)=>min(b,max(a,x));
-const handColors=['#64e8dc','#ffd58a'];
+const handColors=['#155c81','#a04127'],paper='#fbfaf7';
 const noteName=(p,sharp)=>(sharp?['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B']:['C','C♯','D','E♭','E','F','F♯','G','A♭','A','B♭','B'])[p%12]+(floor(p/12)-1);
-const rng=seed=>()=>((seed=Math.imul(seed,1664525)+1013904223|0)>>>0)/4294967296;
-
 // Points store position and outward unit normal. Parameters u and v are angles.
 // Genus 2 is a branched cover: w² = 1 + (1 + d cos v) exp(iu), z = h sin v.
 // Both roots are needed. The cuts across negative real values join opposite sheets.
@@ -35,8 +33,11 @@ function view(g,w,h,cam,mini=false){
   const r=g===1?3.24:g===0?1:1.58;
   return a=>{
     const x=co*a[0]-so*a[1],y=so*a[0]+co*a[1],v=y*st-a[2]*ct;
+    const nx=co*a[3]-so*a[4],ny=so*a[3]+co*a[4],vN=ny*st-a[5]*ct;
+    const face=ny*ct+a[5]*st;
+    const light=.75*face-.38*(cr*nx-sr*vN)-.54*(sr*nx+cr*vN);
     return {x:w*.5+scale*(cr*x-sr*v),y:h*.5+scale*(sr*x+cr*v),
-      z:(y*ct+a[2]*st)/r,face:(so*a[3]+co*a[4])*ct+a[5]*st};
+      z:(y*ct+a[2]*st)/r,face,light};
   };
 }
 function prepare(canvas,w,h,quality=2){
@@ -50,104 +51,130 @@ function stroke(c,path,color,width,alpha=1){
 function disc(c,x,y,r,color,alpha=1){
   c.globalAlpha=alpha;c.fillStyle=color;c.beginPath();c.arc(x,y,r,0,T);c.fill();c.globalAlpha=1;
 }
-function glow(c,x,y,r,color,alpha){
-  const grad=c.createRadialGradient(x,y,0,x,y,r);
-  grad.addColorStop(0,color);grad.addColorStop(.19,color+'a0');grad.addColorStop(.49,color+'42');grad.addColorStop(1,color+'00');
-  disc(c,x,y,r,grad,alpha);
-}
 function circuit(c,x,y,r,col,line,alpha=1){
   c.globalAlpha=alpha;c.lineWidth=line;c.strokeStyle=col;c.beginPath();c.arc(x,y,r,0,T);c.stroke();c.globalAlpha=1;
 }
-function drawSky(canvas){
-  const w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h)return;
-  const c=prepare(canvas,w,h),rand=rng(4207);
-  glow(c,w*.69,h*.48,min(w,h)*.77,'#205958',.16);
-  glow(c,w*.25,h*.52,min(w,h)*.67,'#254580',.13);
-  for(let i=0;i<w*h/740;i++){
-    const x=w*rand(),y=h*rand(),a=rand()**4;
-    const col=i%8===0?'#f2d499':i%4===0?'#7dd0cb':'#bacada';
-    disc(c,x,y,.28+a*.54,col,.12+.37*a);
-    if(i%37===0)glow(c,x,y,3+rand()*3,col,.20);
-  }
-}
+// Use a fine grid for smooth apparent contours, but ink only a few sections.
+// Both sheets meet at u = ±π. More samples here keep the neck smooth.
 function makeMesh(g,mini=false){
-  const lines=[],cloud=[],rand=rng(495+g);
-  const countU=mini?(g===2?10:16):g===2?64:g===1?112:56;
-  const countV=mini?(g===0?8:9):g===0?32:52;
-  const u=t=>g===2?P*sin(P*(t-.5)):T*t;
-  const v=t=>g===0?P*(t-.5):T*t;
+  const nu=mini?32:[96,144,96][g],nv=mini?24:[64,72,80][g];
+  const sheets=[];
   for(const sheet of g===2?[-1,1]:[1]){
-    const sample=(a,b)=>point(g,u(a),v(b),sheet);
-    for(let axis=0;axis<2;axis++){
-      const n=axis?countV:countU,m=mini?36:axis?160:88;
-      for(let k=0;k<n;k++){
-        const line=[];
-        for(let j=0;j<=m;j++)line.push(axis?sample(j/m,k/n):sample(k/n,j/m));
-        lines.push({list:line,axis,k});
+    const pts=[];
+    for(let i=0;i<=nu;i++){
+      const u=g===2?P*sin(P*(i/nu-.5)):T*i/nu;
+      for(let j=0;j<=nv;j++){
+        const t=T*j/nv;
+        const v=g===0?(t-P)/2:g===1?t:t+.13*sin(2*t);
+        pts.push(point(g,u,v,sheet));
       }
     }
-    if(!mini){
-      const total=g===2?4400:8800;
-      for(let i=0;i<total;i++){
-        const s=rand(),t=rand(),a=sample(s,t);
-        const drift=rand()>.93?rand()*.23:rand()*.013;
-        for(let j=0;j<3;j++)a[j]+=a[j+3]*drift*(g===1?2.6:1);
-        cloud.push([a,.3+.99*rand()**4,.15+.83*rand()**2]);
-      }
-    }
+    sheets.push(pts);
   }
-  return {lines,cloud};
+  return {nu,nv,sheets};
 }
-function wire(c,g,w,h,pr,geometry,miniColor=null){
-  const mini=!!miniColor, bins=mini?4:11;
-  const paths=Array.from({length:bins*2},()=>new Path2D());
-  const grad=c.createLinearGradient(w*.11,h*.76,w*.9,h*.17);
-  grad.addColorStop(0,'#70b3d8');grad.addColorStop(.22,'#6eb3d3');grad.addColorStop(.53,'#7ad2cf');grad.addColorStop(.76,'#a6dcca');grad.addColorStop(1,'#f8d292');
+
+// A small depth buffer distinguishes overlapping handles during rotation.
+// Canvas still draws the final strokes at the display's full resolution.
+function depthBuffer(w,h){
+  const s=min(1,640/max(w,h)),nx=Math.ceil(w*s),ny=Math.ceil(h*s);
+  const z=new Float32Array(nx*ny).fill(-10);
+  function span(a,b,c,y0,y1){
+    const left=max(0,Math.ceil(y0*s)),end=min(ny,Math.ceil(y1*s));
+    if(!(left<end))return;
+    const dx=(b.x-a.x)/(b.y-a.y),dz=(b.z-a.z)/(b.y-a.y);
+    const dx1=(c.x-a.x)/(c.y-a.y),dz1=(c.z-a.z)/(c.y-a.y);
+    for(let j=left;j<end;j++){
+      const v=j/s-a.y;
+      const x0=(a.x+v*dx)*s,x1=(a.x+v*dx1)*s;
+      const first=max(0,Math.ceil(min(x0,x1))),last=min(nx,Math.ceil(max(x0,x1)));
+      if(first>=last)continue;
+      const slope=(dz1-dz)*v/(x1-x0);
+      let depth=a.z+v*dz+(first-x0)*slope;
+      for(let i=first+j*nx,stop=last+j*nx;i<stop;i++,depth+=slope)if(depth>z[i])z[i]=depth;
+    }
+  }
+  function triangle(a,b,c){
+    if(a.y>b.y){const t=a;a=b;b=t}
+    if(b.y>c.y){const t=b;b=c;c=t}
+    if(a.y>b.y){const t=a;a=b;b=t}
+    span(a,b,c,a.y,b.y);span(c,a,b,b.y,c.y);
+  }
+  function visible(x,y,d){
+    const i=round(x*s),j=round(y*s);
+    return i>=0&&j>=0&&i<nx&&j<ny&&z[i+j*nx]<d+.09;
+  }
+  return {triangle,visible};
+}
+function wire(c,g,w,h,pr,geometry,miniColor=null,base=false){
+  const mini=!!miniColor,small=min(w,h)<225;
+  const {nu,nv,sheets}=geometry,projected=sheets.map(pts=>pts.map(pr));
+  const depth=!mini&&g!==0?depthBuffer(w,h):null;
+  const stride=nv+1;
+  if(depth)for(const pts of projected){
+    for(let i=0;i<nu;i++)for(let j=0,k=i*stride;j<nv;j++,k++){
+      const a=pts[k],b=pts[k+stride],d=pts[k+1],e=pts[k+stride+1];
+      if(max(a.face,b.face,d.face,e.face)<0)continue;
+      depth.triangle(a,b,e);depth.triangle(a,e,d);
+    }
+  }
+  const wash=Array.from({length:12},()=>new Path2D()),rim=new Path2D();
+  const meridians=new Path2D(),parallels=new Path2D(),equator=new Path2D();
+  const du=small&&!mini?6:4;
+  const dv=mini?4:small?[8,6,8][g]:[4,4,5][g];
+  // Intersect each quadrilateral with n · view = 0 to draw its silhouette.
+  function outline(a,b,e,d){
+    let start=null;
+    function cross(p,q){
+      if((p.face>0)===(q.face>0))return;
+      const t=p.face/(p.face-q.face);
+      const x=p.x+t*(q.x-p.x),y=p.y+t*(q.y-p.y),z=p.z+t*(q.z-p.z);
+      if(start){
+        if(!depth||depth.visible((x+start.x)/2,(y+start.y)/2,(z+start.z)/2)){
+          rim.moveTo(start.x,start.y);rim.lineTo(x,y);
+        }
+        start=null;
+      }else start={x,y,z};
+    }
+    cross(a,b);cross(b,e);cross(e,d);cross(d,a);
+  }
+  function section(path,a,b){
+    if(a.face+b.face<=0)return;
+    if(depth&&!depth.visible((a.x+b.x)/2,(a.y+b.y)/2,(a.z+b.z)/2))return;
+    path.moveTo(a.x,a.y);path.lineTo(b.x,b.y);
+  }
+  for(const pts of projected){
+    for(let i=0;i<nu;i++)for(let j=0,k=i*stride;j<nv;j++,k++){
+      const a=pts[k],b=pts[k+stride],d=pts[k+1],e=pts[k+stride+1];
+      if(max(a.face,b.face,e.face,d.face)<0)continue;
+      if(min(a.face,b.face,e.face,d.face)<=0)outline(a,b,e,d);
+      if(i%du===0)section(meridians,a,d);
+      if(j%dv===0)section(!g&&j===nv/2?equator:parallels,a,b);
+      if(mini||a.face+b.face+e.face+d.face<=0)continue;
+      if(depth&&!depth.visible((a.x+e.x)/2,(a.y+e.y)/2,(a.z+e.z)/2))continue;
+      const light=clamp((a.light+b.light+d.light+e.light)/4,0,1);
+      const path=wash[round(11*light)];
+      path.moveTo(a.x,a.y);path.lineTo(b.x,b.y);path.lineTo(e.x,e.y);path.lineTo(d.x,d.y);path.closePath();
+    }
+  }
   if(!mini){
-    const rad=min(w,h);
-    glow(c,w*.31,h*.66,rad*.58,'#287bba',.155);
-    glow(c,w*.69,h*.38,rad*.52,'#79e2ba',.098);
-    glow(c,w*.77,h*.27,rad*.42,'#ffc276',.052);
-  }
-  for(const {list,axis,k} of geometry.lines){
-    let a=pr(list[0]),last=-1;
-    for(let i=1;i<list.length;i++){
-      const b=pr(list[i]),side=(a.face+b.face)*.5,z=(a.z+b.z)*.5;
-      let intensity=side<0?.06+.14*(1+side)+.048*z:.47+.32*z+.14*(1-side)+.08*cos(k/4);
-      if(k%(axis?4:8)===0)intensity+=.105;
-      const id=axis*bins+clamp(floor(intensity*bins),0,bins-1),path=paths[id];
-      if(last!==id)path.moveTo(a.x,a.y);
-      path.lineTo(b.x,b.y);a=b;last=id;
+    for(let j=0;j<wash.length;j++){
+      const r=j/(wash.length-1);
+      c.fillStyle=base?'#758992':'#65889c';c.globalAlpha=.028+.19*(1-r);
+      c.fill(wash[j]);
     }
+    c.globalAlpha=1;
   }
-  if(!mini)c.globalCompositeOperation='lighter';
-  for(let j=0;j<bins;j++)for(let axis=0;axis<2;axis++){
-    const k=j/(bins-1),path=paths[j+axis*bins];
-    if(mini)stroke(c,path,miniColor,.62,.17+.65*k);
-    else{
-      const wgt=(w<550?.76:1)*(axis?.88:.71);
-      stroke(c,path,grad,wgt,.067+(.65*k**1.58)*(axis?1:.82));
-    }
-  }
-  if(!mini){
-    const glints=new Path2D(),dust=new Path2D();
-    for(const [vec,r,l] of geometry.cloud){
-      const a=pr(vec);
-      if(a.face<-.32&&l<.77)continue;
-      const rad=r*(w<530?.62:.82);
-      const p=l>.74&&a.face>-.10?glints:dust;
-      p.moveTo(a.x+rad,a.y);p.arc(a.x,a.y,rad,0,T);
-    }
-    c.globalAlpha=.24;c.fillStyle=grad;c.fill(dust);
-    c.globalAlpha=.70;c.fill(glints);c.globalAlpha=1;
-    c.globalCompositeOperation='source-over';
-  }
+  const ink=miniColor||'#223745',width=mini?.55:small?.62:min(.94,.62+.00047*min(w,h));
+  stroke(c,meridians,ink,width,mini?.63:.52);
+  stroke(c,parallels,ink,width,mini?.63:.44);
+  if(!g)stroke(c,equator,ink,width*1.2,.7);
+  stroke(c,rim,ink,width*1.48,.94);
 }
 function emblem(canvas,g,active){
   const w=canvas.clientWidth||56,h=canvas.clientHeight||50,c=prepare(canvas,w,h,3);
-  wire(c,g,w,h,view(g,w,h,defaults[g],true),makeMesh(g,true),active?'#f6d39a':'#b0bfd2');
+  wire(c,g,w,h,view(g,w,h,defaults[g],true),makeMesh(g,true),active?'#155c81':'#566570');
 }
-
 // Time windows are anchored to the musical downbeats. The pickup belongs
 // to the first window, and is included in the angular scale for that window.
 function phrase(s,g,t){
@@ -197,7 +224,7 @@ function trace(s,g,ph,enabled){
       }
     }
   }
-  return {nodes,lines,sharp:s.group===2};
+  return {nodes,lines,sharp:s.group===2||s.group===3||s.id==='bells'};
 }
 function labelLayout(c,items,w,h,obstacles){
   const taken=[],out=[];
@@ -236,12 +263,11 @@ function makePlot(c,pr,w,h,g,data,labels){
     segments.push({path,near,col});
   }
   for(const {path,col} of segments){
-    stroke(c,path,'#030910',4,.38);
-    stroke(c,path,col,9,.046);stroke(c,path,col,4,.12);
-    stroke(c,path,col,1.46,.58);
+    stroke(c,path,paper,3.2,.82);
+    stroke(c,path,col,1.35,.48);
   }
   for(const {near,col} of segments){
-    stroke(c,near,col,7,.08);stroke(c,near,col,2.2,.85);stroke(c,near,'#fffbe4',.8,.58);
+    stroke(c,near,col,1.85,.93);
   }
   for(const e of data.nodes){
     const p=pr(address(g,e.f,e.p,e.h)),existing=dots.find(q=>hypot(p.x-q.x,p.y-q.y)<2.1);
@@ -254,9 +280,7 @@ function makePlot(c,pr,w,h,g,data,labels){
   }
   for(const p of dots){
     const r=w<500?3.05:3.75;
-    glow(c,p.x,p.y,17,p.col,.52);
-    disc(c,p.x,p.y,r+1.45,'#12171e',.94);disc(c,p.x,p.y,r,p.col,.98);
-    disc(c,p.x,p.y,1.65,'#fff9eb');
+    disc(c,p.x,p.y,r+1.35,paper);disc(c,p.x,p.y,r,p.col);
   }
   if(labels){
     c.font='500 '+(w<540?12:14)+'px -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif';
@@ -266,9 +290,8 @@ function makePlot(c,pr,w,h,g,data,labels){
       if(hypot(x-p.x,y-p.y)>35){
         const path=new Path2D();path.moveTo(x,y);path.lineTo(p.x,p.y);stroke(c,path,p.col,.7,.45);
       }
-      c.shadowBlur=5;c.shadowColor='#050709';
-      c.strokeStyle='#090f18';c.lineWidth=3.3;c.strokeText(p.name,x,y);
-      c.fillStyle=p.col;c.fillText(p.name,x,y);c.shadowBlur=0;
+      c.strokeStyle=paper;c.lineWidth=3.8;c.strokeText(p.name,x,y);
+      c.fillStyle=p.col;c.fillText(p.name,x,y);
     }
   }
   return dots;
@@ -282,7 +305,7 @@ function scene(canvas,onInteraction){
   function resize(){
     w=canvas.clientWidth;h=canvas.clientHeight;if(!(w&&h))return;
     c=prepare(canvas,w,h);meshCtx=prepare(mesh,w,h);pathCtx=prepare(plot,w,h);
-    drawSky(document.getElementById('sky'));invalidate();
+    invalidate();
   }
   function invalidate(){dirty=true;key='';request()}
   function request(){if(!frame)frame=requestAnimationFrame(paint)}
@@ -321,8 +344,8 @@ function scene(canvas,onInteraction){
           const p=pr(line.evalAt(max(0,r-(1-i/12)*min(.45,.135/dx))));
           if(!i)trail.moveTo(p.x,p.y);else trail.lineTo(p.x,p.y);
         }
-        stroke(c,trail,handColors[line.h],3.4,.8);stroke(c,trail,'#fffbed',1.4,.88);
-        glow(c,head.x,head.y,16,handColors[line.h],.9);disc(c,head.x,head.y,2.8,'#fffbe5');
+        stroke(c,trail,handColors[line.h],2.9,.9);
+        disc(c,head.x,head.y,4,paper);disc(c,head.x,head.y,2.8,handColors[line.h]);
       }
     }
     for(const p of dots){
@@ -330,9 +353,9 @@ function scene(canvas,onInteraction){
       if(!live)continue;
       const pulse=playing&&!reduced?Math.exp(-7*(t-live.t)):.22;
       const col=handColors[live.h];
-      glow(c,p.x,p.y,30+16*pulse,col,.82);
-      circuit(c,p.x,p.y,10.2+pulse*3,col,1.1,.9);
-      disc(c,p.x,p.y,6.4,col);disc(c,p.x,p.y,3.9,'#fffdec');
+      disc(c,p.x,p.y,9,paper);
+      circuit(c,p.x,p.y,9+pulse*3,col,1.35,.94);
+      disc(c,p.x,p.y,6,col);
     }
   }
   function paint(now){
@@ -371,6 +394,7 @@ function scene(canvas,onInteraction){
     if(['+','=','-'].includes(e.key)){e.preventDefault();zoom(e.key==='-'?.9:1.1)}
   });
   const api={
+    retime(score){s=score;key='';request()},
     set(score,genus){s=score;g=genus;cam={...defaults[g],zoom:1};geom=makeMesh(g);invalidate()},
     update(t,play,hands){time=t;playing=play;active=hands.slice();request()},
     reset(){cam={...defaults[g],zoom:1};invalidate()},

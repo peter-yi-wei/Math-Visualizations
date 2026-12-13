@@ -4,17 +4,21 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Forma — The Geometry of Music</title>
-<meta name="description" content="Follow the notes of Bach, Mozart and Chopin across a sphere, an elliptic curve and a genus-two surface.">
-<meta name="theme-color" content="#090d13">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' rx='10' fill='%230c1017'/%3E%3Cg fill='none' stroke='%23f5cc8d' stroke-width='1.6'%3E%3Cellipse cx='24' cy='24' rx='19' ry='8' transform='rotate(-30,24,24)'/%3E%3Cellipse cx='24' cy='24' rx='19' ry='8' transform='rotate(30,24,24)'/%3E%3Cellipse cx='24' cy='24' rx='8' ry='19'/%3E%3C/g%3E%3C/svg%3E">
+<meta name="description" content="Explore twelve pieces by Bach, Mozart, Chopin, Beethoven, Debussy and Rachmaninoff. See how a pencil on a Riemann surface turns a melody into chords.">
+<meta name="theme-color" content="#fbfaf7">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' rx='10' fill='%23fbfaf7'/%3E%3Cg fill='none' stroke='%23155c81' stroke-width='1.6'%3E%3Cellipse cx='24' cy='24' rx='19' ry='8' transform='rotate(-30,24,24)'/%3E%3Cellipse cx='24' cy='24' rx='19' ry='8' transform='rotate(30,24,24)'/%3E%3Cellipse cx='24' cy='24' rx='8' ry='19'/%3E%3C/g%3E%3C/svg%3E">
 <link rel="stylesheet" href="forma.css">
 <link rel="stylesheet" href="../collection.css">
 </head>
 <body>
+<section id="startup-note" role="status">
+  <h1>Forma</h1>
+  <p>Loading the music and diagrams… If they don’t appear, enable JavaScript and reload this page.</p>
+</section>
 <a class="collection-link" href="../../#collection"><span aria-hidden="true">←</span> Mathematics in Motion</a>
 <div id="app">
   <aside id="collection" aria-label="Music collection">
-    <div class="brand"><svg id="brandmark" viewBox="-24 -24 48 48" aria-hidden="true"></svg>Forma</div>
+    <div class="brand">Forma</div>
     <nav id="experience" class="segments" aria-label="Listening mode">
       <button id="original" aria-pressed="false">Scores</button>
       <button id="studio" aria-pressed="true">Pencil studio</button>
@@ -26,12 +30,39 @@
     <button id="shortcuts" class="subtle"><i data-i="keyboard"></i>Keyboard shortcuts</button>
   </aside>
   <main id="main">
-    <canvas id="sky" aria-hidden="true"></canvas>
     <header>
-      <div class="details" aria-live="polite">
+      <div class="details">
         <div id="byline" class="kicker"></div>
-        <h1 id="title"></h1>
-        <div class="metadata"><span id="catalogue"></span><span id="meter"></span><span class="bpm"><i data-i="tempo"></i><span id="bpm"></span></span><span id="bar"></span></div>
+        <h1 id="title" aria-live="polite"></h1>
+        <div class="metadata">
+          <span id="catalogue"></span><span id="meter"></span><span class="bpm"><i data-i="tempo"></i><span id="bpm"></span></span><span id="bar"></span>
+          <div id="timing">
+            <button id="rubato-control" aria-controls="rubato-panel" aria-expanded="false" title="Adjust the timing of each phrase">Rubato <span id="rubato-value">60%</span><i data-i="down"></i></button>
+            <section id="rubato-panel" hidden aria-label="Rubato and playback timing">
+              <div class="timing-heading"><h2>Rubato</h2><button id="timing-close" aria-label="Close rubato controls"><i data-i="close"></i></button></div>
+              <p id="rubato-hint"></p>
+              <div class="timing-choices" role="group" aria-label="Rubato presets">
+                <button id="timing-original" aria-pressed="false">Original</button>
+                <button id="timing-light" aria-pressed="false">Light</button>
+                <button id="timing-natural" aria-pressed="true">Natural</button>
+                <button id="timing-expressive" aria-pressed="false">Expressive</button>
+              </div>
+              <label class="timing-slider">Amount<input id="rubato" type="range" min="0" max="100" value="60" step="1" aria-describedby="rubato-help"><span id="timing-amount">60%</span></label>
+              <div class="timing-caption"><span id="timing-bars"></span><span>vs. original timing</span></div>
+              <div class="timing-graph">
+                <span>Faster</span><span>Slower</span>
+                <svg viewBox="0 0 268 62" preserveAspectRatio="none" aria-hidden="true">
+                  <path id="timing-bars-grid" fill="none" stroke="var(--line)"/>
+                  <path d="M0 31H268" fill="none" stroke="var(--edge)" stroke-dasharray="3 3"/>
+                  <path id="timing-curve" fill="none" stroke="var(--accent)" stroke-width="1.8" stroke-linejoin="round"/>
+                  <circle id="timing-head" cx="3" cy="31" r="3.5" stroke="var(--bg)" stroke-width="1.2" fill="var(--accent)"/>
+                </svg>
+              </div>
+              <div class="timing-listen"><button id="timing-replay"><i data-i="repeat"></i><span id="timing-replay-label">Play from start</span></button><button id="timing-play">Play</button></div>
+              <p id="rubato-help">Original keeps the existing tempo changes. Rubato redistributes time within a phrase. The notes stay the same.</p>
+            </section>
+          </div>
+        </div>
       </div>
       <div class="actions">
         <button class="how" id="guide" aria-label="How it works"><i data-i="help"></i><span>How it works</span></button>
@@ -39,31 +70,89 @@
       </div>
     </header>
     <section id="lab" hidden aria-label="Pencil studio">
-      <div class="lab-row">
-        <div class="segments" id="workflows" role="group" aria-label="Path on the base">
-          <button id="route-source" aria-pressed="false">Score path</button>
-          <button id="route-compose" aria-pressed="true">Compose</button>
+      <div class="lab-row studio-nav">
+        <div class="segments" id="workflows" role="group" aria-label="Music experiment">
+          <button id="route-bn" aria-pressed="true" aria-label="Brill–Noether" title="Brill–Noether pencil explorer"><span class="bn-wide">Brill–Noether</span><span class="bn-short">B–N</span></button>
+          <button id="route-forms" aria-pressed="false" title="Holomorphic differentials"><span id="wide-name">Differentials</span><span id="short-name">Forms</span></button>
+          <button id="route-perform" aria-pressed="false">Perform</button>
+          <button id="route-compose" aria-pressed="false">Compose</button>
           <button id="route-draw" aria-pressed="false">Draw</button>
+          <button id="route-source" aria-pressed="false">Score path</button>
         </div>
         <div class="lab-extra">
+          <button id="bn-search" class="lab-button" hidden title="Compare pencils with the same melody"><svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="8" cy="8" r="5.5"/><path d="m12 12 5 5"/></svg>Find pencils</button>
+          <button hidden id="switch-sheet" class="lab-button" title="Start from the opposite lift of this path">Swap sheets</button>
+          <button id="recall" class="lab-link" hidden>Example</button>
+          <button id="hear-take" class="lab-button" hidden>Play example</button>
           <button id="fit-info" class="lab-link" title="View the pencil and the measured fit">Pencil fit</button>
           <button id="new-music" class="lab-button">New variation</button>
           <button id="download" class="lab-button" title="Download this performance as MIDI"><svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 2v10m-4-4 4 4 4-4M3 13v4h14v-4"/></svg>MIDI</button>
         </div>
       </div>
+      <div id="bn-tools" hidden>
+        <div class="bn-degree"><span>Degree</span><div class="segments" role="group" aria-label="Pencil degree">
+          <button id="bn-two" title="Two voices">2</button><button id="bn-three" title="Three voices">3</button><button id="bn-four" title="Melody and three companions">4</button><button id="bn-five" title="Melody and four companions">5</button><button id="bn-six" title="Melody and five companions">6</button></div></div>
+        <label class="bn-choice"><span>Pencil</span><select id="bn-family" aria-label="Pencil family"></select></label>
+        <label class="bn-choice"><span>Play</span><select id="bn-style" aria-label="Playback voicing"><option value="full">Full fiber</option><option value="musical">Arranged</option><option value="solo">Melody solo</option></select></label>
+        <button id="bn-demo" class="lab-link" title="Hear the degree-four fiber at bar 4, beat 3">Dmaj7 · bar 4</button>
+      </div>
+      <div class="identity" id="map-rail">
+        <button id="map-equation" title="Explore the mathematics" aria-haspopup="dialog"></button>
+      </div>
       <div id="panes">
+        <canvas id="fiber-links" aria-hidden="true" hidden></canvas>
         <div class="pane" id="curve-pane">
-          <div class="panel-title"><span class="letter">C</span><span id="surface-title">Elliptic curve</span><span class="lab-muted" id="surface-genus">g = 1</span></div>
-          <canvas id="fiber-view" role="img" tabindex="0" aria-label="Lifted divisor. Drag to turn the surface or rotate with the arrow keys."></canvas>
+          <div class="panel-title"><span class="letter">C</span><label class="choice"><span id="surface-title">Double torus</span><span class="lab-muted" id="surface-genus">g = 2</span><i data-i="down"></i>
+            <select id="studio-surface" aria-label="Riemann surface">
+              <option value="0">Sphere · Genus 0</option><option value="1">Elliptic curve · Genus 1</option><option value="2" selected>Double torus · Genus 2</option>
+            </select></label></div>
+          <div class="plot-viewport"><canvas id="fiber-view" role="img" tabindex="0" aria-label="Lifted divisor. Drag to turn the surface or rotate with the arrow keys."></canvas></div>
+          <div class="integral" id="integral-a" hidden></div>
+          <div class="under" hidden id="bn-notes" role="group" aria-label="Fiber divisor. Choose a point to hear its pitch."></div>
           <div class="under" id="divisor"><span id="dt">Dₜ =</span> <span class="p0"><span id="P">P</span><b id="keyP"></b></span><span id="plus">+</span><span class="p1" id="second"><span>Q</span><b id="keyQ"></b></span></div>
         </div>
         <div class="pane" id="base-pane">
-          <div class="panel-title"><span class="letter">ℙ¹</span><span>Base sphere</span><button id="hemisphere" title="View the other hemisphere" aria-label="Flip the base sphere">Flip</button></div>
-          <canvas id="base-view" role="img" tabindex="0" aria-label="Parameter sphere. Drag to compose a path, or use the coordinate fields in Draw."></canvas>
-          <div class="under"><span class="pt-value" id="current-t">t = 0</span></div>
+          <div class="panel-title" id="path-title" hidden><span class="letter" id="path-symbol">z</span><label class="choice"><span id="path-name">Two turns</span><i data-i="down"></i><select id="forms-path" aria-label="Path in the parameter square"><option value="duet">Two turns</option><option value="loop">One turn</option><option value="horizontal">A cycle</option><option value="vertical">B cycle</option><option value="wave">Waves</option><option value="custom" id="custom-path" disabled>My path</option></select></label></div>
+          <div class="panel-title" id="pencil-title"><span class="letter">ℙ¹</span><span id="base-title">Base sphere</span><button id="branch-stars" hidden title="Show branch values" aria-label="Show branch values" aria-pressed="true"><svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="10" cy="10" r="6.5" stroke-width="2"/></svg><span id="branch-count"></span></button><button id="hemisphere" title="View the other hemisphere" aria-label="Flip the base sphere">Flip</button></div>
+          <div class="plot-viewport"><canvas id="base-view" role="img" tabindex="0" aria-label="Parameter sphere. Drag to compose a path, or use the coordinate fields in Draw."></canvas></div>
+          <div class="integral" id="integral-b" hidden></div>
+          <div class="under" id="base-coordinate"><button id="bn-coordinate" hidden title="Enter r or hear the poles"></button><span class="pt-value" id="current-t">t = 0</span></div>
         </div>
       </div>
       <div class="lab-footer">
+        <div id="bn-editor" hidden>
+          <button id="pencil-toggle" aria-expanded="false" aria-controls="pencil-fields lab-tip"><i data-i="down"></i>Pencil details</button>
+          <div id="pencil-fields" hidden>
+            <div class="bn-params" id="bn-params">
+              <select id="bn-param" aria-label="Choose a complex parameter"></select><span id="bn-lambda" class="letter">λ</span>
+              <input type="range" id="bn-slider" min="-2" max="2" step="0.01" aria-label="Real part of parameter">
+              <label>Re <input id="bn-re" type="number" inputmode="decimal" step="any" aria-label="Real part"></label>
+              <label>Im <input id="bn-im" type="number" inputmode="decimal" step="any" aria-label="Imaginary part"></label>
+              <button id="bn-sign" class="lab-button" aria-label="Change sheet of this pole"></button>
+            </div>
+            <span id="bn-fixed"></span>
+          </div>
+          <div class="bn-step"><button id="bn-prev" title="Previous attack" aria-label="Previous attack">‹</button>
+            <button id="bn-hear" title="Audition this fiber">Hear chord</button>
+            <button id="bn-next" title="Next attack" aria-label="Next attack">›</button></div>
+        </div>
+        <div class="lab-row" id="form-tools" hidden>
+          <div class="voices">
+            <button class="lab-button" id="voice-a" aria-pressed="true" title="Toggle upper voice"><span class="swatch"></span>Upper <b id="note-a"></b></button>
+            <button class="lab-button" id="voice-b" aria-pressed="true" title="Toggle lower voice"><span class="swatch"></span>Lower <b id="note-b"></b></button>
+          </div>
+          <button id="taste" class="lab-link" title="How this score shapes the two voices"></button>
+        </div>
+        <div class="lab-row" id="perform-tools" hidden>
+          <div class="pulse-readout">
+            <div id="meter-dots" aria-hidden="true"><i id="beat-a"></i><i id="beat-b"></i><i id="beat-c"></i><i id="beat-d"></i></div>
+            <span>Chord <b id="harmony">C</b></span><span>Melody <b id="lead-note">E4</b></span>
+          </div>
+          <div class="perform-switches">
+            <label><input type="checkbox" id="paths" checked>Pitch paths</label>
+            <label><input type="checkbox" id="backing" checked>Accompaniment</label>
+          </div>
+        </div>
         <div class="lab-row" id="draw-tools" hidden>
           <form id="complex" autocomplete="off">
             <span class="letter">t</span><span>=</span>
@@ -85,6 +174,9 @@
         <div class="lab-row lab-line"><span id="lab-tip">Drag the sphere to draw. Drag the surface to rotate.</span><button id="home-view" aria-label="Reset view of both surfaces">Reset view</button></div>
       </div>
     </section>
+    <div class="identity" id="score-rail">
+      <button id="score-equation" title="See the surface coordinates" aria-haspopup="dialog"></button>
+    </div>
     <div id="visual">
       <canvas id="surface" tabindex="0" role="img" aria-label="Musical surface" aria-describedby="drag-hint"></canvas>
       <div id="drag-hint"><i data-i="rotate"></i>Drag to rotate</div>
@@ -135,6 +227,29 @@
   </footer>
   <output id="notice" hidden></output>
 </div>
+<dialog id="bn-fiber" aria-labelledby="bn-free-title">
+  <form id="bn-value" class="modal-inner">
+    <div class="kicker">Base sphere · ℙ¹</div>
+    <h2 id="bn-free-title">Hear a fiber</h2>
+    <p>Choose a value of r to hear every point over it. Choose ∞ for the pole divisor. Your score and MIDI stay unchanged.</p>
+    <div class="bn-entries"><label>Real part<input type="number" id="bn-real" required min="-10000" max="10000" step="any"></label>
+      <label>Imaginary part<input type="number" id="bn-imag" required min="-10000" max="10000" step="any"></label></div>
+    <div class="bn-actions"><button type="button" id="bn-back">Cancel</button><button type="button" class="lab-button" id="bn-poles">∞ Poles</button><button type="submit" class="lab-button">Hear fiber</button></div>
+  </form>
+</dialog>
+<dialog id="bn-dialog" aria-labelledby="bn-heading">
+  <div class="modal-inner">
+    <button id="bn-close" aria-label="Close pencil search">×</button>
+    <div class="kicker" id="bn-kicker">Brill–Noether</div>
+    <h2 id="bn-heading">Find pencils</h2>
+    <p id="bn-caption"></p>
+    <div id="bn-bench"></div>
+    <div id="bn-heading-row"><h3 id="bn-rank-title">Same degree</h3><label>Rank by <select id="bn-goal" aria-label="Rank pencils by"><option value="score">Balance</option><option value="consonance">Consonance</option><option value="motion">Voice leading</option><option value="harmony">Score harmony</option><option value="style">Style</option><option value="triads">Triads</option><option value="residual">Backing triads</option><option value="complete">Distinct classes</option></select></label></div>
+    <p id="bn-progress" role="status"></p>
+    <div id="bn-results"></div>
+    <p class="bn-fine">Each row keeps the same melody. Select a row to apply the pencil at your current position. Scores rate the full fiber on a 100-point scale.</p>
+  </div>
+</dialog>
 <dialog id="modal" aria-labelledby="dialog-title">
   <div class="modal-inner">
     <button id="close" class="icon" aria-label="Close"><i data-i="close"></i></button>
@@ -150,6 +265,11 @@
 <script src="pencils.js"></script>
 <script src="compose.js"></script>
 <script src="midi.js"></script>
+<script src="perform.js"></script>
+<script src="differentials.js"></script>
+<script src="roots.js"></script>
+<script src="voices.js"></script>
+<script src="brill.js"></script>
 <script src="studio.js"></script>
 <script src="app.js"></script>
 </body>

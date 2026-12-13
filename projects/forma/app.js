@@ -1,12 +1,15 @@
 (()=>{
 'use strict';
 const $=id=>document.getElementById(id),list=s=>[...document.querySelectorAll(s)];
-const {player,pieces}=window.Recital,{scene,emblem}=window.Surfaces;
+const {player,pieces}=window.Recital,{scene}=window.Surfaces;
 const {min,max,floor,round}=Math;
 const composers=[
-  {name:'Bach',full:'Johann Sebastian Bach',g:1},
-  {name:'Mozart',full:'Wolfgang Amadeus Mozart',g:0},
-  {name:'Chopin',full:'Frédéric Chopin',g:2}
+  {name:'Bach',full:'Johann Sebastian Bach',taste:'Arpeggios & imitation'},
+  {name:'Mozart',full:'Wolfgang Amadeus Mozart',taste:'Steps & dance rhythms'},
+  {name:'Chopin',full:'Frédéric Chopin',taste:'Singing lines & chords'},
+  {name:'Beethoven',full:'Ludwig van Beethoven',taste:'Turns & triplets'},
+  {name:'Debussy',full:'Claude Debussy',taste:'Color & open intervals'},
+  {name:'Rachmaninoff',full:'Sergei Rachmaninoff',taste:'Bells & march rhythms'}
 ];
 const shapes=['Riemann sphere','Elliptic curve','Double torus'];
 const icons={
@@ -29,19 +32,17 @@ const icons={
   spin:'<path d="M19 4c-3 1-8 8-10 13-1.2 3-.7 4.7.9 4.4 2.5-.4 8.1-8.2 9.9-13.6 1-2.9.9-4.5-.8-3.8Z" transform="translate(-2 -1)"/><path d="M19 16c1.4-.7 3-2 3-3.5C22 9 15.7 8 12 8S2 9.5 2 12.5c0 2 2.5 3.5 6.5 4.1m-2.8-3 3.1 3.1L5 19"/>',
   orbit:'<circle cx="12" cy="12" r="8.5"/><ellipse cx="12" cy="12" rx="11.5" ry="4" transform="rotate(-34 12 12)"/>',
   rotate:'<path d="M8 8 4 6l1-4M4 6a9 9 0 1 1-1 10M4 6c7-1.2 15 5.5 16 11"/>',
-  music:'<path d="M9 17V5l11-2v12M9 9l11-2"/><ellipse cx="5.8" cy="17.5" rx="3.2" ry="2.6" transform="rotate(-18 5.8 17.5)"/><ellipse cx="16.8" cy="15.5" rx="3.2" ry="2.6" transform="rotate(-18 16.8 15.5)"/>'
 };
 const svg=name=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+icons[name]+'</svg>';
 const icon=(id,name)=>$(id).querySelector('i').innerHTML=svg(name);
 list('[data-i]').forEach(e=>e.innerHTML=svg(e.dataset.i));
-$('brandmark').innerHTML=Array.from({length:13},(_,i)=>'<ellipse rx="21.3" ry="9.15" transform="rotate('+(i*180/13)+')"/>').join('');
 const getPressed=el=>el.getAttribute('aria-pressed')==='true';
 const press=(el,value)=>el.setAttribute('aria-pressed',String(value));
 const toggle=el=>{press(el,!getPressed(el));return getPressed(el)};
 const clock=t=>floor(t/60)+':'+String(floor(t%60)).padStart(2,'0');
 const clamp=(x,a,b)=>max(a,min(b,x));
 const compact=matchMedia('(max-width:900px)');
-let idx=0,current,composer,genus=1,repeat=false,anim=0,noticeTimer,lastVolume=.78,dragging=false,wasPlaying=false;
+let idx=0,current,composer,genus=2,repeat=false,anim=0,noticeTimer,lastVolume=.78,dragging=false,wasPlaying=false;
 let studio;
 const lastPiece=composers.map((_,g)=>pieces.findIndex(p=>p.group===g));
 const model=scene($('surface'),()=>{
@@ -52,26 +53,23 @@ function say(text){
   $('notice').textContent=text;$('notice').hidden=false;clearTimeout(noticeTimer);
   noticeTimer=setTimeout(()=>$('notice').hidden=true,2300);
 }
-function showComposerIcons(){
-  list('#composers canvas').forEach((e,i)=>emblem(e,composers[i].g,i===current.group));
-}
 function makeCollection(){
   const el=$('composers');el.replaceChildren();
   composers.forEach((c,i)=>{
     const btn=document.createElement('button');btn.className='row composer';
-    btn.innerHTML='<canvas aria-hidden="true"></canvas><span><span class="name">'+c.name+'</span><small>'+shapes[c.g]+'</small></span>';
+    btn.innerHTML='<span class="name">'+c.name+'</span>';
+    btn.title=c.full+' · '+c.taste;
     btn.onclick=()=>choose(lastPiece[i]);press(btn,i===current.group);el.appendChild(btn);
   });
-  showComposerIcons();makePieces($('pieces'));
+  makePieces($('pieces'));
 }
 function makePieces(target){
   target.replaceChildren();
   pieces.forEach((s,i)=>{
     if(s.group!==current.group)return;
     const btn=document.createElement('button');btn.className='piece row';press(btn,i===idx);
-    btn.innerHTML=(i===idx?'<span class="meter-icon" aria-hidden="true"><b></b><b></b><b></b><b></b></span>':'<i>'+svg('music')+'</i>')+
-      '<span><span>'+s.title+'</span><small>'+s.catalogue+'</small></span>';
-    btn.onclick=()=>{if($('modal').open)$('modal').close();if(idx!==i)choose(i);else if(!studio.enabled&&genus!==composer.g)setSurface(composer.g)};
+    btn.innerHTML='<span><span>'+s.title+'</span><small>'+s.catalogue+'</small></span>';
+    btn.onclick=()=>{if($('modal').open)$('modal').close();if(idx!==i)choose(i)};
     target.appendChild(btn);
   });
 }
@@ -81,15 +79,98 @@ function heading(){
     btn.innerHTML=current.title+'<i>'+svg('down')+'</i>';btn.onclick=()=>openDialog('tracks');$('title').replaceChildren(btn);
   }else $('title').textContent=current.title;
 }
-function bind(score){
-  current=score;player.setScore(score);
+// The source score remains the reference at every setting. Never apply the
+// next percentage to an already modified tempo map.
+const timingPresets={original:0,light:30,natural:60,expressive:100};
+const timing=$('timing'),panel=$('rubato-panel'),amount=$('rubato');
+let written,depth=60,currentPhrase=null,plotted=-1;
+const nuances=[
+  'A light lift through the middle keeps the counterpoint moving.',
+  'A small lift between strong beats gives the melody a dance pulse.',
+  'High notes get a little space. The melody eases into the end of each phrase.',
+  'The pulse stays firm through the middle and broadens near a cadence.',
+  'Give sustained notes room and let the intervening notes move forward.',
+  'Give the melody weight at its peaks and let the phrase settle.'
+];
+function phraseHere(){
+  const beat=current.toBeat(player.position),phrases=window.Recital.phrasing(written);
+  return phrases.find(v=>beat<v.to-1e-6)||phrases.at(-1);
+}
+function showTiming(){
+  if(panel.hidden||!written)return;
+  const phrase=phraseHere();
+  if(!phrase)return;
+  const {from,to,cells,barNo,last}=phrase;
+  const graphX=b=>3+262*(b-from)/(to-from);
+  const graphY=w=>31+depth*w;
+  if(phrase!==currentPhrase||plotted!==depth){
+    currentPhrase=phrase;plotted=depth;
+    $('timing-bars').textContent=barNo===last?'Bar '+last:'Bars '+barNo+'–'+last;
+    $('timing-replay-label').textContent=from?'Replay from bar '+barNo:'Replay from start';
+    const bars=[];
+    for(let j=barNo;j<last;j++)bars.push('M'+graphX(written.pickup+j*written.beats)+' 4V58');
+    $('timing-bars-grid').setAttribute('d',bars.join(' '));
+    const path=cells.map(({b,w},i)=>(i?'L':'M')+graphX(b).toFixed(2)+' '+graphY(w).toFixed(2));
+    path.push('L265 '+graphY(cells.at(-1).w).toFixed(2));
+    $('timing-curve').setAttribute('d',path.join(' '));
+    $('rubato-hint').textContent=studio.live?'The pulse stays steady under your hand. Rubato shapes the ending and replay.':composer.name+' · '+nuances[current.group]+(studio.enabled&&studio.mode==='perform'?' Live gestures keep a steady pulse.':'');
+  }
+  const beat=clamp(current.toBeat(player.position),from,to);
+  const k=max(0,cells.findLastIndex(c=>c.b<=beat));
+  const cell=cells[k],next=cells[k+1];
+  const mix=next?(beat-cell.b)/(next.b-cell.b):0;
+  $('timing-head').setAttribute('cx',graphX(beat));
+  $('timing-head').setAttribute('cy',graphY(cell.w+mix*((next?.w??cell.w)-cell.w)));
+  $('timing-play').textContent=player.playing?'Pause':'Play';
+}
+function showDepth(value){
+  $('timing-amount').textContent=value+'%';
+  amount.setAttribute('aria-valuetext',value?value+' percent rubato':'Original timing');
+  for(const [name,n] of Object.entries(timingPresets))press($('timing-'+name),n===value);
+}
+function setTiming(value){
+  if(studio.live)return;
+  depth=clamp(round(value),0,100);
+  amount.value=depth;
+  showDepth(depth);
+  $('rubato-value').textContent=depth?depth+'%':'Off';
+  current=window.Recital.rubato(written,depth/100);
+  player.retime(current);
+  if(studio.enabled)studio.retime(current);else model.retime(current);
+  makeWave();sync();tick();
+}
+function timingOpen(open){
+  panel.hidden=!open;
+  $('rubato-control').setAttribute('aria-expanded',String(open));
+  if(open){currentPhrase=null;showDepth(depth);showTiming()}
+}
+$('rubato-control').onclick=()=>timingOpen(panel.hidden);
+$('timing-close').onclick=()=>{timingOpen(false);$('rubato-control').focus()};
+document.addEventListener('pointerdown',e=>{if(!panel.hidden&&!timing.contains(e.target))timingOpen(false)});
+document.addEventListener('focusin',e=>{if(!panel.hidden&&!timing.contains(e.target))timingOpen(false)});
+for(const [name,n] of Object.entries(timingPresets))$('timing-'+name).onclick=()=>setTiming(n);
+// Preview the number while dragging, then change playback once at release.
+amount.oninput=()=>showDepth(+amount.value);
+amount.onchange=()=>setTiming(+amount.value);
+$('timing-play').onclick=playPause;
+$('timing-replay').onclick=()=>{
+  const phrase=phraseHere();if(!phrase||studio.live)return;
+  player.seek(current.toTime(phrase.from));display();if(!player.playing)start();
+};
+
+function bind(score,split=null){
+  written=score;currentPhrase=null;
+  current=window.Recital.rubato(written,depth/100);
+  if(studio.enabled)studio.work.score=current;
+  score=current;
+  if(split===null)player.setScore(score);else player.finishLive(score,split);
   $('byline').textContent=composer.full+(studio.enabled?'  ·  '+pieces[idx].catalogue:'');
   heading();
-  $('catalogue').textContent=studio.enabled?(studio.mode==='source'?'Score path':studio.mode==='compose'?'Original variation':'Your path'):current.catalogue;
+  $('catalogue').textContent=studio.enabled?(studio.mode==='bn'?'Brill–Noether':studio.mode==='forms'?'Differentials':studio.mode==='perform'?(studio.work.example?'Example':'Your take'):studio.mode==='source'?'Score path':studio.mode==='compose'?'Original variation':'Your path'):current.catalogue;
   $('meter').textContent=current.meter;
   $('length').textContent=clock(round(current.duration));$('seek').max=current.duration;
   document.title=current.title+' · '+composer.name+' — Forma';
-  if(!studio.enabled)setSurface(composer.g);
+  if(!studio.enabled)setSurface(genus);
   makeWave();sync();tick();
 }
 function choose(i){
@@ -99,18 +180,18 @@ function choose(i){
     model.spin(false);press($('spin'),false);
     player.setHand(0,true);player.setHand(1,true);
     list('[data-hand]').forEach(el=>press(el,true));
-    studio.load(source);
+    studio.load(source,genus);
   }else bind(source);
   makeCollection();
 }
 function setSurface(g){
   genus=g;$('geometry').value=String(g);$('geo-name').textContent=shapes[g];$('genus').textContent='Genus '+g;
-  $('surface').setAttribute('aria-label',composer.name+', '+current.title+'. '+shapes[g]+', genus '+g+'. Turquoise marks the left hand and gold the right. Use arrow keys to rotate, plus or minus to zoom.');
+  $('surface').setAttribute('aria-label',composer.name+', '+current.title+'. '+shapes[g]+', genus '+g+'. Blue marks the left hand and sienna the right. Use arrow keys to rotate, plus or minus to zoom.');
+  $('score-equation').innerHTML='<span class="math-small">g = '+g+'</span><span class="diapason"></span><span class="score-rule">'+guide[g][3]+'</span><span class="more-math" aria-hidden="true">+</span>';
   model.set(current,g);model.update(player.position,player.playing,player.enabled);
 }
 $('geometry').onchange=()=>setSurface(+$('geometry').value);
-compact.addEventListener('change',()=>{heading();showComposerIcons()});
-new ResizeObserver(()=>showComposerIcons()).observe($('composers'));
+compact.addEventListener('change',heading);
 
 // A dynamics preview. Each column is a time bin of decaying note envelopes.
 const wave=$('wave'),seek=$('seek');
@@ -135,12 +216,12 @@ function makeWave(){
 function drawWave(t){
   if(!waveCtx||!width)return;
   const c=waveCtx,f=clamp(t/current.duration,0,1),n=amplitudes.length;
-  c.clearRect(0,0,width,height);c.lineCap='round';c.lineWidth=width<450?1.75:2.12;
+  c.clearRect(0,0,width,height);c.lineCap='round';c.lineWidth=width<450?1.3:1.55;
   for(let i=0;i<n;i++){
     const x=(i+.5)*width/n,a=amplitudes[i]*height*.39;
-    c.beginPath();c.moveTo(x,height*.5-a);c.lineTo(x,height*.5+a);c.strokeStyle=x<f*width?'#f4ce8f':'#516071';c.stroke();
+    c.beginPath();c.moveTo(x,height*.5-a);c.lineTo(x,height*.5+a);c.strokeStyle=x<f*width?'#155c81':'#a0acb2';c.stroke();
   }
-  c.fillStyle='#ffe1ab';c.fillRect(clamp(f*width-1,0,width-2),height*.055,2,height*.89);
+  c.fillStyle='#222a31';c.fillRect(clamp(f*width-1,0,width-2),height*.055,2,height*.89);
 }
 new ResizeObserver(makeWave).observe(wave);
 function hint(e){
@@ -164,7 +245,7 @@ function display(){
   seek.setAttribute('aria-valuetext',clock(t)+', '+(m?'bar '+m:'pickup')+' of '+current.bars);
   $('bpm').textContent=round(current.bpmAt(t)*player.rate)+' bpm';
   if(studio.enabled)studio.update(t);else model.update(t,player.playing,player.enabled);
-  drawWave(t);
+  drawWave(t);showTiming();
 }
 function sync(){
   const active=player.playing,verb=active?'Pause':'Play';
@@ -183,7 +264,7 @@ async function start(){
   if(player.silent)say('Audio is unavailable. Following the score silently.');
   sync();tick();
 }
-function playPause(){if(player.playing){player.pause();sync();tick()}else start()}
+function playPause(){if(studio.live)return;if(player.playing){player.pause();sync();tick()}else start()}
 $('play').onclick=playPause;$('next').onclick=()=>choose(idx+1);$('prev').onclick=()=>choose(idx-1);
 $('repeat').onclick=()=>{repeat=toggle($('repeat'));say(repeat?'Repeat on':'Repeat off')};
 $('speed').onchange=()=>{player.setRate(+$('speed').value);$('speed-text').textContent=player.rate+'×';display()};
@@ -229,7 +310,7 @@ function openDialog(kind){
   body.replaceChildren();
   if(kind==='tracks')makePieces(body);
   else if(kind==='guide'&&studio.enabled){
-    $('dialog-title').textContent='The pencil on '+composer.name+'’s surface';
+    $('dialog-title').textContent=studio.mode==='bn'?'One melody, many pencils':studio.mode==='forms'?'Hearing the differentials':studio.mode==='perform'?'Perform with '+composer.name:'The pencil on '+composer.name+'’s surface';
     body.innerHTML=studio.guide();
   }else if(kind==='keys'){
     for(const [what,key] of [['Play or pause','Space'],['Seek five seconds','←   →'],['Previous or next piece','[   ]'],['Mute or unmute','M'],['Show note names','N'],['Rotate automatically','R'],['Reset the view','0'],['Focus mode','F'],['Close or exit focus','Esc']]){
@@ -237,21 +318,31 @@ function openDialog(kind){
     }
   }else{
     const [heading,description,math,formula]=guide[genus];
-    body.innerHTML='<p>Each point is a note. The <strong style="color:var(--left)">left hand</strong> plays in turquoise and the <strong style="color:var(--right)">right hand</strong> in gold. Rings mark notes as they sound. Lines connect successive notes. Chord tones are linked in pitch order. Labels use a simplified spelling for sharps and flats.</p>'+
+    body.innerHTML='<p>Each point is a note. The <strong style="color:var(--left)">left hand</strong> plays in blue and the <strong style="color:var(--right)">right hand</strong> in sienna. Rings mark notes as they sound. Lines connect successive notes. Chord tones are linked in pitch order. Labels use a simplified spelling for sharps and flats.</p>'+
     '<h3>'+heading+'</h3><p>'+description+'</p>'+
-    '<p>Genus counts handles. Each composer starts on a surface chosen for this exhibit. Change the surface below the music to compare the same passage on all three.</p>'+
+    '<p>Genus counts handles. The composer and surface can be selected independently. In Scores the original notes stay fixed when you change surfaces.</p>'+
     '<h3>Listen for this</h3><p>'+(current.tip||moments[idx]||'Try isolating one hand and listening for a recurring figure.')+'</p>'+
-    '<h3>Explore</h3><p>Drag to rotate and pinch or scroll to zoom. Select a hand to hear the other part alone. Click the waveform to jump to a bar. Use the next and previous buttons to move through all six pieces.</p>'+
+    '<h3>Explore</h3><p>Drag to rotate and pinch or scroll to zoom. Select a hand to hear the other part alone. Click the waveform to jump to a bar. Use the next and previous buttons to move through the complete collection.</p>'+
     '<details><summary>The mathematics</summary><p>'+math+'</p><p class="math">'+formula+'</p><p>Fixed angle offsets set the viewing orientation. A pickup shares the first time window. The lines interpolate between notes and add no sound.</p></details>'+
     '<details><summary>Score and performance</summary><p>'+current.title+' · '+current.catalogue+'</p><p>'+current.note+' '+(current.performance||'')+'</p><p>Forma synthesizes a piano locally. Dynamics, articulation and tempo are interpretive.</p><p>'+current.credit+'</p><p><a href="'+current.source+'" target="_blank" rel="noopener noreferrer">View the source score</a></p></details>';
   }
+  if(kind==='guide')body.insertAdjacentHTML('beforeend','<h3>Rubato</h3><p>Open Rubato beside the tempo. Try Original and then Expressive, replaying the same phrase each time. The blue line rises when the player moves faster than the original and falls when it lingers. Each phrase returns to the original time at its end. The speed menu changes the pace of the entire piece.</p>');
   dialog.showModal();dialog.scrollTop=0;
 }
-$('guide').onclick=()=>openDialog('guide');$('shortcuts').onclick=()=>openDialog('keys');
+$('guide').onclick=()=>openDialog('guide');
+$('score-equation').onclick=()=>{
+  openDialog('guide');
+  const details=$('dialog-content').querySelector('details');
+  details.open=true;details.scrollIntoView?.({block:'nearest'});
+};$('shortcuts').onclick=()=>openDialog('keys');
 $('close').onclick=()=>$('modal').close();$('modal').onclick=e=>{if(e.target===$('modal'))$('modal').close()};
 document.addEventListener('keydown',e=>{
-  if(e.metaKey||e.ctrlKey||e.altKey||$('modal').open||e.target.tagName==='SELECT')return;
-  if(e.target.type==='number'||e.target.type==='checkbox')return;
+  if(!panel.hidden&&e.key==='Escape'){
+    e.preventDefault();timingOpen(false);$('rubato-control').focus();return;
+  }
+  if(e.metaKey||e.ctrlKey||e.altKey||$('modal').open||$('bn-dialog').open||$('bn-fiber').open||e.target.tagName==='SELECT')return;
+  if(studio.live){if(e.key==='Escape')studio.stop();return}
+  if(e.target.type==='number'||e.target.type==='checkbox'||e.target.type==='range'&&e.target!==seek)return;
   if(e.target.tagName==='INPUT'&&['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key))return;
   if(e.key===' '&&e.target.tagName==='BUTTON')return;
   const fn={' ':playPause,'[':()=>choose(idx-1),']':()=>choose(idx+1),
@@ -262,12 +353,13 @@ document.addEventListener('keydown',e=>{
   }[e.key.toLowerCase()];
   if(fn){e.preventDefault();fn()}
 });
-window.addEventListener('pagehide',()=>{if(player.playing){player.pause();sync();tick()}});
-document.addEventListener('visibilitychange',()=>{if(document.hidden&&player.playing){player.pause();sync();tick()}});
+window.addEventListener('pagehide',()=>{studio.stop();if(player.playing){player.pause();sync();tick()}});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)studio.stop();if(document.hidden&&player.playing){player.pause();sync();tick()}});
 studio=window.Studio.create({
-  bind,say,play:start,guide:()=>openDialog('guide'),reload:()=>choose(idx),
+  bind,say,rubato:()=>depth,setGenus:g=>{genus=g},play:start,guide:()=>openDialog('guide'),reload:()=>choose(idx),
   pause:()=>{player.pause();sync();tick()},
   seek:t=>{player.seek(t);display()}
 });
-choose(0);
+choose(Math.max(0,pieces.findIndex(s=>s.id==='op28-7')));
+$('startup-note').hidden=true;
 })();

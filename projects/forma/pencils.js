@@ -30,8 +30,7 @@ function circle(center,r,f){
   return center.map((x,i)=>x*cos(r)+sin(r)*(cos(tau*f)*u[i]+sin(tau*f)*v[i]));
 }
 const same=(x,y)=>len(sphere(x),sphere(y))<1e-8;
-function graph(s){
-  const g=[1,0,2][s.group];
+function graph(s,g=[1,0,2,1,2,2][s.group]){
   const pos=s.notes.map(e=>{
     const m=phrase(s,g,s.toTime(e.b));
     return {...e,f:(e.b-m.start)/(m.end-m.start)};
@@ -122,9 +121,10 @@ function fiber(F,t){
 }
 const pitchName=p=>['C','C♯','D','E♭','E','F','F♯','G','G♯','A','B♭','B'][mod(p,12)]+(floor(p/12)-1);
 function toKey(F,P,near){
-  if(!F.g)return clamp(round(P.tone),28,94);
+  if(!F.g)return (round(P.tone)===near ? clamp(near,21,108) : clamp(round(P.tone),28,94));
   const n=round(P.tone);
-  return clamp(n+12*round((near-n)/12),24,96);
+  const pitch=n+12*round((near-n)/12);
+  return pitch===near ? clamp(pitch,21,108) : clamp(pitch,24,96);
 }
 function ordered(P,previous){
   if(!previous)return P;
@@ -133,9 +133,9 @@ function ordered(P,previous){
 }
 // The color of a lift follows analytic continuation, including permutations.
 // Resolve the order in smaller steps between successive attacks.
-function liftRoute(F,knots){
-  let prev=null;
-  for(let i=0;i<knots.length;i++){
+function liftRoute(F,knots,start=0){
+  let prev=start?knots[start-1].points:null;
+  for(let i=start;i<knots.length;i++){
     const k=knots[i];k.unit=sphere(k.t);
     if(i){
       const a=knots[i-1];

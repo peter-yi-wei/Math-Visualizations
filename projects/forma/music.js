@@ -2,16 +2,19 @@
 'use strict';
 const {floor,exp,sin,cos,min,max}=Math, tau=Math.PI*2, clamp=(x,a,b)=>max(a,min(x,b));
 function prepareScore(s){
-  const pickup=s.pickup||0, beats=pickup+s.bars*s.beats;
+  const pickup=s.pickup||0, beats=s.playedBeats??(pickup+s.bars*s.beats);
   const tempi=(s.tempi||[[0,s.bpm]]).map(([b,bpm])=>({b,bpm,t:0}));
   for(let i=1;i<tempi.length;i++){
     const p=tempi[i-1];
     tempi[i].t=p.t+(tempi[i].b-p.b)*60/p.bpm;
   }
   function activeTempo(x,key){
-    let i=tempi.length-1;
-    while(i>0 && tempi[i][key]>x+1e-8)i--;
-    return tempi[i];
+    let lo=0,hi=tempi.length;
+    while(hi-lo>1){
+      const mid=(hi+lo)>>>1;
+      if(tempi[mid][key]>x+1e-8)hi=mid;else lo=mid;
+    }
+    return tempi[lo];
   }
   function toTime(b){const p=activeTempo(b,'b');return p.t+(b-p.b)*60/p.bpm}
   function toBeat(t){const p=activeTempo(t,'t');return p.b+(t-p.t)*p.bpm/60}
@@ -26,7 +29,93 @@ function prepareScore(s){
     bpmAt(t){return activeTempo(t,'t').bpm}
   };
 }
+// A phrase is re-timed in beat space. One strictly increasing clock drives
+// every voice, both views, seeking and the MIDI conductor track.
+const originalOf=new WeakMap(),profiles=new WeakMap();
+const styles=[
+  // size, swell near the end of the phrase, melodic emphasis, metrical emphasis
+  [.064,.76,.22,.115],  // Bach
+  [.099,.88,.30,.160],  // Mozart
+  [.204,.97,.69,.235],  // Chopin
+  [.145,1.02,.53,.155], // Beethoven
+  [.176,.87,.72,.105],  // Debussy
+  [.189,1.06,.59,.175]  // Rachmaninoff
+];
+function phrasing(s){
+  if(profiles.has(s))return profiles.get(s);
+  const [size,swell,accent,meter]=styles[s.group]||styles[1];
+  const beat=s.meter==='9/8'?1.5:s.meter==='3/8'?.5:1;
+  const total=s.beatsTotal,bar=s.beats,windows=[];
+  // Follow the upper voice even when the accompaniment has many more attacks.
+  const line=[],melody=s.notes.some(n=>n.h===1)?s.notes.filter(n=>n.h===1):s.notes;
+  for(const e of melody){
+    const prev=line.at(-1);
+    if(!prev||e.b-prev.b>1e-6)line.push(e);
+    else if(e.p>prev.p)line[line.length-1]=e;
+  }
+  const shape=t=>exp(-t*t/2),weights=[];
+  for(let i=0;i<line.length;i++){
+    const n=line[i],a=line[i-1],z=line[i+1];
+    const span=((z?.b??total)-n.b)/beat;
+    const space=clamp((span-.50)/1.6,0,1);
+    const crest=a&&z&&n.p>a.p&&n.p>=z.p?clamp((n.p-a.p)/7,0,1):0;
+    const rest=clamp((span-n.d/beat-.07)/.75,0,1);
+    const strength=.44*space+.48*crest+.42*rest;
+    if(strength>.04)weights.push({at:n.b+beat*min(.26,span*.15),size:strength,width:beat*(.3+.19*space)});
+  }
+  // The pickup joins the first group. A short coda joins the preceding group.
+  let from=0,i=0;
+  for(let barNo=1;from<total-1e-8;barNo+=4){
+    let to=min(total,s.pickup+(barNo+3)*bar);
+    if(total-to<bar*.85)to=total;
+    const cells=[],span=to-from;
+    let sum=0,seconds=0;
+    const marks=[from,to];
+    for(let j=1;j<8*span-1e-8;j++)marks.push(from+j/8);
+    for(const [b] of s.tempi||[])if(b>from&&b<to)marks.push(b);
+    marks.sort((x,y)=>x-y);
+    for(let j=1;j<marks.length;j++){
+      const b=marks[j-1],end=marks[j];
+      if(end-b<1e-9)continue;
+      const t=(b+end)/2,phase=(t-from)/span;
+      const bpm=s.bpmAt(s.toTime(t)),dt=60*(end-b)/bpm;
+      // Gentle forward motion through the middle, breadth at the cadence.
+      const cadence=swell*shape((phase-.908)/.104);
+      const arc=.27*shape(phase/.078)-.41*shape((phase-.39)/.21);
+      const barPhase=(t-s.pickup)/bar;
+      const lift=meter*cos(tau*(barPhase-(s.group===2&&bar===3?.30:.09)));
+      while(i<weights.length&&weights[i].at<t-2*beat)i++;
+      let sing=0;
+      for(let k=i;k<weights.length&&weights[k].at<t+2*beat;k++){
+        const e=weights[k];sing+=e.size*shape((t-e.at)/e.width);
+      }
+      const w=size*(arc+cadence+lift+accent*min(1.2,sing));
+      sum+=w*dt;seconds+=dt;cells.push({b,bpm,w});
+    }
+    // Center in elapsed time, not beat count. This gives the time back even
+    // over a pre-existing ritardando and keeps every phrase boundary fixed.
+    const mean=sum/seconds,peak=cells.reduce((a,c)=>max(a,Math.abs(c.w-mean)),0);
+    const norm=.26/max(.26,peak);
+    for(const cell of cells)cell.w=(cell.w-mean)*norm;
+    windows.push({from,to,barNo,last:min(s.bars,Math.ceil((to-s.pickup)/bar-1e-8)),cells});
+    from=to;
+  }
+  profiles.set(s,windows);
+  return windows;
+}
+function rubato(score,amount=.6){
+  const s=originalOf.get(score)||score;
+  const depth=Number.isFinite(amount)?clamp(amount,0,1):0;
+  if(!depth)return s;
+  const tempi=[];
+  for(const phrase of phrasing(s))for(const {b,bpm,w} of phrase.cells)tempi.push([b,bpm/(1+depth*w)]);
+  const timed=prepareScore({...s,tempi});
+  originalOf.set(timed,s);
+  return timed;
+}
 let ac,bus,send,verb,master,voices=[],interval,runStart,offset=0,cursor=0,playing=false;
+let live=false,held=null,generation=0;
+const ringing=new Map();
 let score,rate=1,volume=.78,enabled=[true,true],silent=false,waiting=false;
   const sounds=new Map();
   function prepare(){
@@ -104,10 +193,18 @@ let score,rate=1,volume=.78,enabled=[true,true],silent=false,waiting=false;
       amp.connect(pan);pan.connect(destination);
     }else amp.connect(destination);
     node.start(t,skip);node.stop(t+max(.006,len)+release+.02);
+    return when=>{
+      const cut=max(ac.currentTime,t+.006,when);
+      if(cut>=t+len)return;
+      amp.gain.cancelScheduledValues(cut);amp.gain.setValueAtTime(v,cut);
+      amp.gain.exponentialRampToValueAtTime(.0001,cut+release);
+      node.stop(cut+release+.02);
+    };
   }
 function now(){return silent?performance.now()/1000:ac.currentTime}
 function position(){return playing?clamp(offset+(now()-runStart)*rate,offset,score.duration):offset}
 function release(){
+  live=false;held=null;ringing.clear();generation++;waiting=false;
   clearInterval(interval);
   for(const node of voices){
     node.gain.cancelScheduledValues(ac.currentTime);
@@ -115,6 +212,16 @@ function release(){
     setTimeout(()=>node.disconnect(),120);
   }
   voices=[];playing=false;
+}
+function openVoices(){
+  voices=enabled.map(on=>{
+    const v=ac.createGain();v.gain.value=on?1:0;v.connect(bus);v.connect(send);return v;
+  });
+}
+function performNote(p,t,remaining,v,h,group,late=0){
+  const level=(v/76)**1.24*(h?.99:.91)*(group===2?1.03:1);
+  const pedal=[.058,.035,.16,.085,.17,.11][group]??.07;
+  return strike(p,t,remaining+pedal,level,voices[h],late);
 }
 function schedule(){
   if(silent||!playing)return;
@@ -125,34 +232,81 @@ function schedule(){
     cursor++;
     const late=max(0,ac.currentTime-t), remaining=(e.end-e.t)/rate-late;
     if(remaining<.01)continue;
-    const v=(e.v/76)**1.24*(e.h?.99:.91)*(score.group===2?1.03:1);
-    const pedal=score.group===2?.16:score.group===1?.035:.058;
-    strike(e.p,t+late,remaining+pedal,v,voices[e.h],late);
+    performNote(e.p,t+late,remaining,e.v,e.h,score.group,late);
   }
 }
-function start(){
+function start(delay=.04){
   release();
   if(offset>=score.duration-.0001)offset=0;
   if(!silent){
-    voices=enabled.map(on=>{
-      const v=ac.createGain();v.gain.value=on?1:0;v.connect(bus);v.connect(send);return v;
-    });
+    openVoices();
     cursor=0;
     while(cursor<score.notes.length&&score.notes[cursor].end<=offset+.001)cursor++;
     for(let i=cursor;i<min(score.notes.length,cursor+5);i++)piano(score.notes[i].p);
   }
-  runStart=now()+.04;playing=true;
+  runStart=now()+delay;playing=true;
   if(!silent){schedule();interval=setInterval(schedule,60)}
 }
 const api={
   get playing(){return playing}, get rate(){return rate}, get position(){return position()}, get enabled(){return enabled}, get silent(){return silent},
+  // The same audio clock drives the live pulse and the release cadence.
+  beginLive(){
+    release();offset=0;
+    try{
+      if(!ac)prepare();
+      silent=false;
+      if(ac.state!=='running')ac.resume().catch(()=>{if(live){silent=true;runStart=now()}});
+      openVoices();
+    }catch(e){silent=true}
+    runStart=now()+.035;live=true;
+  },
+  get liveTime(){return live?(now()-runStart)*rate:0},
+  liveNotes(events,source){
+    if(!live||silent)return;
+    const seconds=60/(source.bpm*rate);
+    for(const event of events){
+      const [b,p,d,v,h]=event;
+      const attack=runStart+b*seconds,late=max(0,ac.currentTime-attack);
+      if(late>=d*seconds)continue;
+      if(h&&held)held(attack+.012);
+      const off=performNote(p,attack+late,d*seconds-late,v,h,source.group);
+      if(h)held=off;
+      else if(off){
+        for(const [key,r] of ringing)if(r.end<=attack)ringing.delete(key);
+        if(ringing.has(p))ringing.get(p).off(attack);
+        ringing.set(p,{off,event,end:attack+d*seconds});
+      }
+    }
+  },
+  finishLive(s,split){
+    if(!live){this.setScore(s);return}
+    // The hand played a steady pulse. Match the first unplayed sixteenth
+    // exactly, so applying the expressive ending never repeats a live note.
+    runStart+=(split*60/s.bpm-s.toTime(split))/rate;
+    score=s;offset=0;cursor=0;
+    while(cursor<s.notes.length&&s.notes[cursor].b<split-1e-7)cursor++;
+    if(held){
+      let i=cursor-1;
+      while(i>=0&&!s.notes[i].h)i--;
+      if(i>=0)held(runStart+s.notes[i].end/rate+.035);
+    }
+    for(const {off,event,end} of ringing.values()){
+      const cut=runStart+s.toTime(event[0]+event[2])/rate;
+      if(cut<end-.001)off(cut);
+    }
+    ringing.clear();held=null;live=false;playing=true;
+    if(!silent){schedule();interval=setInterval(schedule,60)}
+  },
+  cancelLive(){if(live)release()},
   async play(){
-    if(waiting||playing)return; waiting=true;
+    if(waiting||playing||live)return;waiting=true;
+    const token=generation;
     try{
       if(!ac)prepare();
       if(ac.state!=='running')await ac.resume();
       silent=ac.state!=='running';
     }catch(e){silent=true}
+    if(token!==generation)return;
     waiting=false;start();
   },
   async preview(keys){
@@ -166,11 +320,17 @@ const api={
     }catch(e){silent=true}
   },
   pause(){offset=position();release()},
+  retime(s){
+    if(live||!score)return;
+    const beat=score.toBeat(position());
+    score=s;offset=clamp(score.toTime(beat),0,s.duration);
+    if(playing)start(0);
+  },
   setScore(s){const resume=playing;release();score=s;offset=0;if(resume)start()},
   seek(t){offset=clamp(t,0,score.duration);if(playing)start()},
   setRate(x){offset=position();rate=x;if(playing)start()},
   setVolume(v){volume=v;if(master)master.gain.setTargetAtTime(v,ac.currentTime,.015)},
   setHand(h,on){enabled[h]=on;if(voices[h])voices[h].gain.setTargetAtTime(+on,ac.currentTime,.018)}
 };
-window.Recital={player:api,prepareScore,pieces:window.SCORES.map(prepareScore)};
+window.Recital={player:api,prepareScore,rubato,phrasing,pieces:window.SCORES.map(prepareScore)};
 })();

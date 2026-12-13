@@ -6,8 +6,8 @@
       name: 'Forma', topics: ['Music', 'Geometry'], surface: true,
       colors: ['#eaedf9', '#2c4bbc', '#202a45', '#b2c1ff'],
       parameter: 'Genus', min: 0, max: 2, value: 2,
-      summary: 'Draw a path on a sphere to compose music, or follow a piano score on a surface.',
-      text: 'Genus counts the handles on a surface. Change it here, then open Pencil studio to see how a path on the sphere moves two points on the surface. Choose Scores to follow six works by Bach, Mozart, and Chopin.',
+      summary: 'Hear how points on a Riemann surface turn a melody into chords.',
+      text: 'Genus counts the handles on a surface. Change it here, then open Forma to explore Chopin’s Prelude in A major. Four points on a double torus map to one point on the sphere. Each contributes a note to the chord.',
       formula: 'Euler characteristic χ = 2 − 2g'
     },
     'mathematical-shanshui': {

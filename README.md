@@ -9,15 +9,20 @@ the arrow keys. Space starts and pauses the animation.
 
 | Project | Mathematics |
 | --- | --- |
-| [Forma](projects/forma/) | Draw a path on the sphere and hear its lifts as piano notes, or explore six scores on surfaces of genus zero, one, and two. |
+| [Forma](projects/forma/) | Hear how a pencil on a Riemann surface turns a melody into chords. Explore twelve pieces on surfaces of genus zero, one, and two. |
 | [Mathematical Shanshui](projects/mathematical-shanshui/) | Sample five complex slices of a plane curve to paint a landscape. |
 | [Real Brill–Noether Explorer](projects/real-brill-noether/) | Track the fibers of degree-four pencils on genus-six curves. |
 | [Elliptic Beats](projects/elliptic-beats/) | Map rational points on an elliptic curve to pitches on a period circle. |
 | [Bach on a Torus](projects/bach-on-a-torus/) | Hear how the pitch winding changes across the 35 bars of BWV 846. |
 
-Forma opens in **Pencil studio**. Choose **Compose** for variations, **Draw** to trace
-a path, or **Score path** to follow a melody. **MIDI** exports the performance.
-Choose **Scores** for the original Bach, Mozart, and Chopin transcriptions.
+Forma opens in **Pencil studio → Brill–Noether** with Chopin’s *Prelude in A major*.
+Select **Dmaj7 · bar 4** to hear the four notes that map to a single point on
+the sphere. Change the degree to hear how the harmony changes.
+
+The studio also includes **Differentials**, **Perform**, **Compose**, **Draw**,
+and **Score path**. Use **Rubato** to adjust the phrasing and **MIDI** to export
+a performance. Choose **Scores** for music by Bach, Mozart, Chopin, Beethoven,
+Debussy, and Rachmaninoff.
 
 ## Local preview
 
