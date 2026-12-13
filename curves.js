@@ -27,22 +27,6 @@
     c.globalAlpha = 1;
   }
 
-  function mirror(c, w, h, time, k, color, paper, rotation) {
-    const hero = c.canvas.id === 'hero';
-    const n = hero ? 320 : 180;
-    const r = Math.min(w, h) * (hero ? 0.477 : 0.418);
-    c.rotate(rotation + time * 0.32);
-    const at = a => [-r * sin(a), r * cos(a)];
-    for (let i = 0; i < n; i++) {
-      const t = tau * (i + 0.5) / n;
-      chord(c, at(k * t), at((k + 1) * t), Math.max(0.55, r / 190), color, 0.6);
-    }
-    c.beginPath();
-    c.arc(0, 0, r, 0, tau);
-    c.stroke();
-    dot(c, 0, r, Math.max(3, r / 45), color, paper);
-  }
-
   // Use the explorer's exact model coefficients, contour method, and quartic solver.
   const sextics = new WeakMap();
   function brill(c, w, h, time, node, color, paper) {
@@ -118,21 +102,6 @@
     return at;
   }
 
-  function rhythms(c,w,h,time,distance,color,paper) {
-    const r = Math.min(w * 0.188,h * 0.35);
-    for (const [i,steps] of [[0,1,4,6],[0,1,3,7]].entries()) {
-      const x = (i ? 1 : -1) * w * .233;
-      const at = clock(c,x,r,color);
-      for (const a of steps) for (const b of steps) {
-        if (b <= a) continue;
-        const active = Math.min(b-a,12-b+a) === distance;
-        chord(c,at(a/12),at(b/12),active ? 3.5 : 1.5,active ? '#d56830' : color,active ? 1 : .7);
-      }
-      chord(c,[x,0],at(time/2.5),1.4,color,.65);
-      for (const a of steps) dot(c,...at(a/12),Math.max(4,r*.076),color,paper);
-    }
-  }
-
   // Unsnapped period-circle coordinates for the first Elliptic Beats example.
   const multiples = EC.compute({ a: -1, b: 1, x: 1, y: 1, count: 16 }).points;
   function beats(c,w,h,time,n,color,paper) {
@@ -149,41 +118,15 @@
     points.forEach((p,i) => dot(c,...p,i === current ? 6 : 4.5,color,paper));
   }
 
-  const prints = new Map();
-  function thread(c,w,h,time,seed,color,paper) {
-    if (!prints.has(seed)) {
-      const print = threadPrint(seed);
-      const { loops } = print.build(print.fresh());
-      prints.set(seed, loops.map(loop => new Path2D(loop.path)));
-    }
-    const paths = prints.get(seed);
-    const s = Math.min(w/14.8,h/8.55);
-    c.scale(s,s);
-    c.translate(-6,-3);
-    for (const [index,path] of paths.entries()) {
-      const ink = index ? color : '#ca5324';
-      for (const [width,stroke] of [[.44,ink],[.34,paper],[.23,ink],[.09,paper]]) {
-        c.strokeStyle = stroke;
-        c.lineWidth = width;
-        c.stroke(path);
-      }
-    }
-    c.setLineDash([1.8,2.6]);
-    c.lineDashOffset = -time*4;
-    c.lineWidth = .07;
-    c.strokeStyle = color;
-    c.stroke(paths[0]);
-  }
-
   const sketches = {
-    'mirror-ink': mirror, 'real-brill-noether': brill, 'mathematical-shanshui': shanshui,
-    'twin-rhythms': rhythms, 'elliptic-beats': beats, 'one-thread': thread
+    'real-brill-noether': brill, 'mathematical-shanshui': shanshui,
+    'elliptic-beats': beats
   };
-  window.drawCurve = (ctx,key,w,h,time,value,color,paper,rotation) => {
+  window.drawCurve = (ctx,key,w,h,time,value,color,paper) => {
     ctx.save();
     ctx.translate(w/2,h/2);
     ctx.lineCap = ctx.lineJoin = 'round';
-    sketches[key](ctx,w,h,time,value,color,paper,rotation);
+    sketches[key](ctx,w,h,time,value,color,paper);
     ctx.restore();
   };
 })();

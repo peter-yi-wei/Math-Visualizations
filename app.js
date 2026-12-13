@@ -10,14 +10,6 @@
       text: 'Genus counts the handles on a surface. Change it here, then open Pencil studio to see how a path on the sphere moves two points on the surface. Choose Scores to follow six works by Bach, Mozart, and Chopin.',
       formula: 'Euler characteristic χ = 2 − 2g'
     },
-    'mirror-ink': {
-      name: 'Mirror Ink', topics: ['Geometry', 'Art'], rotate: true,
-      colors: ['#f9ede2', '#b64315', '#382922', '#ffa67b'],
-      parameter: 'Reflection', min: 1, max: 3, value: 1,
-      summary: 'Trace the caustics of rays reflecting inside a circular mirror.',
-      text: 'A point on the rim sends rays across a circle. The envelope of the first reflected rays is a cardioid. Change the reflection number to see the next two envelopes.',
-      formula: 'Reflection k joins angles kt and (k + 1)t.'
-    },
     'mathematical-shanshui': {
       name: 'Mathematical Shanshui', topics: ['Art', 'Geometry'],
       colors: ['#e4f1ed', '#077465', '#183431', '#7ee1c4'],
@@ -42,14 +34,6 @@
       text: 'Start with P = (1, 1) and add P repeatedly on the elliptic curve. A turn θ around the period circle sets the pitch of each note. One complete turn spans an octave.',
       formula: 'y² = x³ − x + 1, f = 220 × 2ᶿ Hz'
     },
-    'one-thread': {
-      name: 'One Thread', topics: ['Art', 'Geometry'],
-      colors: ['#f6efda', '#77541c', '#373021', '#efca74'],
-      parameter: 'Print seed', min: 725, max: 750, value: 731,
-      summary: 'Join and split closed loops by turning pairs of quarter-circles.',
-      text: 'Every endpoint meets exactly one other endpoint, so the arcs form closed loops. Choose a starting print, then open One Thread to turn individual tiles and try to join every loop.',
-      formula: '12 × 6 tiles, 144 quarter-circles'
-    },
     'bach-on-a-torus': {
       name: 'Bach on a Torus', topics: ['Music', 'Geometry'], surface: true,
       colors: ['#e4f1ed', '#077465', '#183431', '#7ee1c4'],
@@ -57,14 +41,6 @@
       summary: 'Wrap the notes of Bach’s C major prelude around two circular coordinates.',
       text: 'The first eight bars of BWV 846 each repeat an eight-note figure. Position in that figure wraps around one circle and pitch class around the other. Compare bars 1 and 4, then listen to all 35 bars in the full study.',
       formula: '(time step / 8, pitch / 12) modulo 1'
-    },
-    'twin-rhythms': {
-      name: 'Twin Rhythms', topics: ['Music'],
-      colors: ['#eaedf9', '#2c4bbc', '#202a45', '#b2c1ff'],
-      parameter: 'Distance', min: 1, max: 6, value: 4,
-      summary: 'Compare two different rhythms with identical sets of pairwise distances.',
-      text: 'Each rhythm has four notes on a twelve-step clock. Pick a circular distance. Exactly one pair in each rhythm spans that distance, even though the rhythms sound different.',
-      formula: 'A = {0, 1, 4, 6}, B = {0, 1, 3, 7}'
     }
   };
 
@@ -73,7 +49,7 @@
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
   const dialog = $('dialog');
   const slider = $('#parameter');
-  const featured = ['forma', 'bach-on-a-torus', 'mirror-ink'];
+  const featured = Object.keys(studies).filter(key => studies[key].surface);
   let selected = 0;
 
   function icon(button, name, label) {
@@ -144,9 +120,9 @@
       this.drag = null;
       this.previous = null;
       if (this.toggle) {
-        const { name, surface, rotate } = studies[key];
-        this.canvas.setAttribute('aria-label', name + ((surface || rotate) && this.canvas.id === 'large' ? '. Drag or use arrow keys to rotate.' : ''));
-        if (surface || rotate) this.canvas.tabIndex = 0;
+        const { name, surface } = studies[key];
+        this.canvas.setAttribute('aria-label', name + (surface && this.canvas.id === 'large' ? '. Drag or use arrow keys to rotate.' : ''));
+        if (surface) this.canvas.tabIndex = 0;
         else this.canvas.removeAttribute('tabindex');
         this.play(this.playing ?? !motion.matches);
       }
@@ -184,7 +160,7 @@
         ctx.translate(w * padX, h * padY);
         drawSurface(ctx, key, w * (1 - 2 * padX), h * (1 - 2 * padY), time, value, color, paper, this.yaw, this.pitch);
       } else {
-        drawCurve(ctx, key, w, h, time, value, color, paper, this.yaw + this.pitch);
+        drawCurve(ctx, key, w, h, time, value, color, paper);
       }
     }
 
