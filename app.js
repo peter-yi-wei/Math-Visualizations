@@ -6,8 +6,8 @@
       name: 'Forma', topics: ['Music', 'Geometry'], surface: true,
       colors: ['#eaedf9', '#2c4bbc', '#202a45', '#b2c1ff'],
       parameter: 'Genus', min: 0, max: 2, value: 2,
-      summary: 'Map a score onto a sphere, a torus, or a surface with two handles.',
-      text: 'Genus counts the handles on these surfaces. Change it here, then open Forma to follow the two hands of a pianist through six pieces by Bach, Mozart, and Chopin.',
+      summary: 'Draw a path on a sphere to compose music, or follow a piano score on a surface.',
+      text: 'Genus counts the handles on a surface. Change it here, then open Pencil studio to see how a path on the sphere moves two points on the surface. Choose Scores to follow six works by Bach, Mozart, and Chopin.',
       formula: 'Euler characteristic χ = 2 − 2g'
     },
     'mirror-ink': {

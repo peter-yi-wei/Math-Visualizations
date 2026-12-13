@@ -155,6 +155,16 @@ const api={
     }catch(e){silent=true}
     waiting=false;start();
   },
+  async preview(keys){
+    if(playing||!keys.length)return;
+    try{
+      if(!ac)prepare();
+      if(ac.state!=='running')await ac.resume();
+      if(playing)return;
+      const stamp=ac.currentTime+.012;
+      for(const p of keys)strike(p,stamp,.225,.69,bus);
+    }catch(e){silent=true}
+  },
   pause(){offset=position();release()},
   setScore(s){const resume=playing;release();score=s;offset=0;if(resume)start()},
   seek(t){offset=clamp(t,0,score.duration);if(playing)start()},
@@ -162,5 +172,5 @@ const api={
   setVolume(v){volume=v;if(master)master.gain.setTargetAtTime(v,ac.currentTime,.015)},
   setHand(h,on){enabled[h]=on;if(voices[h])voices[h].gain.setTargetAtTime(+on,ac.currentTime,.018)}
 };
-window.Recital={player:api,pieces:window.SCORES.map(prepareScore)};
+window.Recital={player:api,prepareScore,pieces:window.SCORES.map(prepareScore)};
 })();

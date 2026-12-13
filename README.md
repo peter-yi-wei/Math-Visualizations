@@ -9,7 +9,7 @@ the arrow keys. Space starts and pauses the animation.
 
 | Project | Mathematics |
 | --- | --- |
-| [Forma](projects/forma/) | Play six piano scores on surfaces of genus zero, one, and two. |
+| [Forma](projects/forma/) | Draw a path on the sphere and hear its lifts as piano notes, or explore six scores on surfaces of genus zero, one, and two. |
 | [Mirror Ink](projects/mirror-ink/) | Compare the caustics of three successive reflections in a circle. |
 | [Mathematical Shanshui](projects/mathematical-shanshui/) | Sample five complex slices of a plane curve to paint a landscape. |
 | [Real Brill–Noether Explorer](projects/real-brill-noether/) | Track the fibers of degree-four pencils on genus-six curves. |
@@ -17,6 +17,10 @@ the arrow keys. Space starts and pauses the animation.
 | [One Thread](projects/one-thread/) | Reconnect quarter-circle tiles to merge or split loops. |
 | [Bach on a Torus](projects/bach-on-a-torus/) | Hear how the pitch winding changes across the 35 bars of BWV 846. |
 | [Twin Rhythms](projects/twin-rhythms/) | Compare two rhythms with the same circular distance distribution. |
+
+Forma opens in **Pencil studio**. Choose **Compose** for variations, **Draw** to trace
+a path, or **Score path** to follow a melody. **MIDI** exports the performance.
+Choose **Scores** for the original Bach, Mozart, and Chopin transcriptions.
 
 ## Local preview
 

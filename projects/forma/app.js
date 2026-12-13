@@ -42,6 +42,7 @@ const clock=t=>floor(t/60)+':'+String(floor(t%60)).padStart(2,'0');
 const clamp=(x,a,b)=>max(a,min(b,x));
 const compact=matchMedia('(max-width:900px)');
 let idx=0,current,composer,genus=1,repeat=false,anim=0,noticeTimer,lastVolume=.78,dragging=false,wasPlaying=false;
+let studio;
 const lastPiece=composers.map((_,g)=>pieces.findIndex(p=>p.group===g));
 const model=scene($('surface'),()=>{
   $('drag-hint').classList.add('gone');
@@ -70,7 +71,7 @@ function makePieces(target){
     const btn=document.createElement('button');btn.className='piece row';press(btn,i===idx);
     btn.innerHTML=(i===idx?'<span class="meter-icon" aria-hidden="true"><b></b><b></b><b></b><b></b></span>':'<i>'+svg('music')+'</i>')+
       '<span><span>'+s.title+'</span><small>'+s.catalogue+'</small></span>';
-    btn.onclick=()=>{if($('modal').open)$('modal').close();if(idx!==i)choose(i);else if(genus!==composer.g)setSurface(composer.g)};
+    btn.onclick=()=>{if($('modal').open)$('modal').close();if(idx!==i)choose(i);else if(!studio.enabled&&genus!==composer.g)setSurface(composer.g)};
     target.appendChild(btn);
   });
 }
@@ -80,14 +81,27 @@ function heading(){
     btn.innerHTML=current.title+'<i>'+svg('down')+'</i>';btn.onclick=()=>openDialog('tracks');$('title').replaceChildren(btn);
   }else $('title').textContent=current.title;
 }
-function choose(i){
-  idx=(i+pieces.length)%pieces.length;current=pieces[idx];composer=composers[current.group];lastPiece[current.group]=idx;
-  player.setScore(current);
-  $('byline').textContent=composer.full;heading();
-  $('catalogue').textContent=current.catalogue;$('meter').textContent=current.meter;
+function bind(score){
+  current=score;player.setScore(score);
+  $('byline').textContent=composer.full+(studio.enabled?'  ·  '+pieces[idx].catalogue:'');
+  heading();
+  $('catalogue').textContent=studio.enabled?(studio.mode==='source'?'Score path':studio.mode==='compose'?'Original variation':'Your path'):current.catalogue;
+  $('meter').textContent=current.meter;
   $('length').textContent=clock(round(current.duration));$('seek').max=current.duration;
   document.title=current.title+' · '+composer.name+' — Forma';
-  makeCollection();setSurface(composer.g);makeWave();sync();tick();
+  if(!studio.enabled)setSurface(composer.g);
+  makeWave();sync();tick();
+}
+function choose(i){
+  idx=(i+pieces.length)%pieces.length;
+  const source=pieces[idx];composer=composers[source.group];lastPiece[source.group]=idx;
+  if(studio.enabled){
+    model.spin(false);press($('spin'),false);
+    player.setHand(0,true);player.setHand(1,true);
+    list('[data-hand]').forEach(el=>press(el,true));
+    studio.load(source);
+  }else bind(source);
+  makeCollection();
 }
 function setSurface(g){
   genus=g;$('geometry').value=String(g);$('geo-name').textContent=shapes[g];$('genus').textContent='Genus '+g;
@@ -149,7 +163,7 @@ function display(){
   $('bar').textContent=m?'Bar '+m+' / '+current.bars:'Pickup';
   seek.setAttribute('aria-valuetext',clock(t)+', '+(m?'bar '+m:'pickup')+' of '+current.bars);
   $('bpm').textContent=round(current.bpmAt(t)*player.rate)+' bpm';
-  model.update(t,player.playing,player.enabled);
+  if(studio.enabled)studio.update(t);else model.update(t,player.playing,player.enabled);
   drawWave(t);
 }
 function sync(){
@@ -214,7 +228,10 @@ function openDialog(kind){
   $('dialog-title').textContent=kind==='tracks'?'Choose a piece':kind==='keys'?'Keyboard shortcuts':'How it works';
   body.replaceChildren();
   if(kind==='tracks')makePieces(body);
-  else if(kind==='keys'){
+  else if(kind==='guide'&&studio.enabled){
+    $('dialog-title').textContent='The pencil on '+composer.name+'’s surface';
+    body.innerHTML=studio.guide();
+  }else if(kind==='keys'){
     for(const [what,key] of [['Play or pause','Space'],['Seek five seconds','←   →'],['Previous or next piece','[   ]'],['Mute or unmute','M'],['Show note names','N'],['Rotate automatically','R'],['Reset the view','0'],['Focus mode','F'],['Close or exit focus','Esc']]){
       const line=document.createElement('div');line.className='shortkey';line.innerHTML='<span>'+what+'</span><kbd>'+key+'</kbd>';body.appendChild(line);
     }
@@ -234,17 +251,23 @@ $('guide').onclick=()=>openDialog('guide');$('shortcuts').onclick=()=>openDialog
 $('close').onclick=()=>$('modal').close();$('modal').onclick=e=>{if(e.target===$('modal'))$('modal').close()};
 document.addEventListener('keydown',e=>{
   if(e.metaKey||e.ctrlKey||e.altKey||$('modal').open||e.target.tagName==='SELECT')return;
+  if(e.target.type==='number'||e.target.type==='checkbox')return;
   if(e.target.tagName==='INPUT'&&['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key))return;
   if(e.key===' '&&e.target.tagName==='BUTTON')return;
   const fn={' ':playPause,'[':()=>choose(idx-1),']':()=>choose(idx+1),
     arrowleft:()=>{player.seek(player.position-5);display()},
     arrowright:()=>{player.seek(min(current.duration-.01,player.position+5));display()},
-    n:()=>$('labels').click(),f:()=>$('expand').click(),m:()=>$('mute').click(),r:()=>$('spin').click(),
-    '0':()=>$('reset').click(),'?':()=>openDialog('keys'),escape:()=>{if(getPressed($('expand')))$('expand').click()}
+    n:()=>{if(!studio.enabled)$('labels').click()},f:()=>$('expand').click(),m:()=>$('mute').click(),r:()=>{if(!studio.enabled)$('spin').click()},
+    '0':()=>studio.enabled?studio.home():$('reset').click(),'?':()=>openDialog('keys'),escape:()=>{if(getPressed($('expand')))$('expand').click()}
   }[e.key.toLowerCase()];
   if(fn){e.preventDefault();fn()}
 });
 window.addEventListener('pagehide',()=>{if(player.playing){player.pause();sync();tick()}});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&player.playing){player.pause();sync();tick()}});
+studio=window.Studio.create({
+  bind,say,play:start,guide:()=>openDialog('guide'),reload:()=>choose(idx),
+  pause:()=>{player.pause();sync();tick()},
+  seek:t=>{player.seek(t);display()}
+});
 choose(0);
 })();
