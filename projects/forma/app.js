@@ -259,9 +259,12 @@ function tick(){
   }
   display();if(player.playing)anim=requestAnimationFrame(tick);
 }
+player.onAudioError=recording=>{
+  say(recording?'Recording without sound. Lift your finger and tap Play.':'Audio paused. Tap Play again or open Forma in Safari.');
+  sync();tick();
+};
 async function start(){
   await player.play();
-  if(player.silent)say('Audio is unavailable. Following the score silently.');
   sync();tick();
 }
 function playPause(){if(studio.live)return;if(player.playing){player.pause();sync();tick()}else start()}
@@ -353,8 +356,11 @@ document.addEventListener('keydown',e=>{
   }[e.key.toLowerCase()];
   if(fn){e.preventDefault();fn()}
 });
-window.addEventListener('pagehide',()=>{studio.stop();if(player.playing){player.pause();sync();tick()}});
-document.addEventListener('visibilitychange',()=>{if(document.hidden)studio.stop();if(document.hidden&&player.playing){player.pause();sync();tick()}});
+function pauseForBackground(){
+  studio.stop();player.pause();sync();tick();
+}
+window.addEventListener('pagehide',pauseForBackground);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)pauseForBackground()});
 studio=window.Studio.create({
   bind,say,rubato:()=>depth,setGenus:g=>{genus=g},play:start,guide:()=>openDialog('guide'),reload:()=>choose(idx),
   pause:()=>{player.pause();sync();tick()},

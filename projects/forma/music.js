@@ -115,6 +115,7 @@ function rubato(score,amount=.6){
 }
 let ac,bus,send,verb,master,voices=[],interval,runStart,offset=0,cursor=0,playing=false;
 let live=false,held=null,generation=0;
+let waking=null,previewId=0;
 const ringing=new Map();
 let score,rate=1,volume=.78,enabled=[true,true],silent=false,waiting=false;
   const sounds=new Map();
@@ -141,7 +142,68 @@ let score,rate=1,volume=.78,enabled=[true,true],silent=false,waiting=false;
     }
     verb=ac.createConvolver();verb.buffer=impulse;
     send=ac.createGain();send.gain.value=.19;send.connect(verb);verb.connect(bus);
+    const ctx=ac;
+    ctx.onstatechange=()=>{
+      if(ctx!==ac||ctx.state==='running'||waking||silent)return;
+      if(playing||live)audioBlocked();
+    };
   }
+  // Call from the original tap, before any await. On iOS the default Web
+  // Audio session can obey the ringer switch even at full media volume.
+  function activate(){
+    try{
+      const session=window.navigator?.audioSession;
+      if(session&&session.type!=='playback')session.type='playback';
+    }catch{} // Optional API. Web Audio still works without it.
+    if(!ac||ac.state==='closed'){
+      try{prepare()}catch(error){
+        const failed=ac;ac=master=null;
+        failed?.close?.().catch(()=>{});
+        throw error;
+      }
+    }
+    if(ac.state==='running')return;
+    if(waking)return waking;
+    const ctx=ac,attempt=ctx.resume();
+    if(ctx.state==='running')return attempt;
+    // A blocked resume can stay pending indefinitely. A touch on a canvas
+    // may first count as a user activation when the finger lifts.
+    waking=new Promise((resolve,reject)=>{
+      let done=false;
+      const finish=()=>{
+        if(done)return;
+        done=true;clearTimeout(timer);waking=null;
+        for(const name of ['pointerup','touchend'])window.removeEventListener?.(name,retry,true);
+        ctx.removeEventListener?.('statechange',check);
+        if(ctx===ac&&ctx.state==='running')resolve();
+        else reject(Error('Audio did not start'));
+      };
+      const check=()=>{if(ctx.state==='running')finish()};
+      const retry=()=>{
+        if(ctx.state==='running')return finish();
+        try{ctx.resume().then(check,check)}catch{}
+      };
+      const timer=setTimeout(finish,1800);
+      for(const name of ['pointerup','touchend'])window.addEventListener?.(name,retry,{capture:true,passive:true});
+      ctx.addEventListener?.('statechange',check);
+      attempt.then(finish,finish);
+    });
+    return waking;
+  }
+function audioBlocked(){
+  if(live){
+    // Continue recording the gesture on a wall clock. Disconnect queued
+    // notes so that a later successful resume cannot replay stale attacks.
+    const elapsed=now()-runStart;
+    for(const voice of voices)voice.disconnect();
+    voices=[];held=null;ringing.clear();
+    silent=true;runStart=now()-elapsed;
+  }else{
+    if(playing)api.pause();
+    silent=true;
+  }
+  api.onAudioError?.(live);
+}
   function piano(p){
     if(sounds.has(p))return sounds.get(p);
     const sr=24000,n=sr*(p<=71?13:8), f=440*2**((p-69)/12);
@@ -251,11 +313,12 @@ const api={
   get playing(){return playing}, get rate(){return rate}, get position(){return position()}, get enabled(){return enabled}, get silent(){return silent},
   // The same audio clock drives the live pulse and the release cadence.
   beginLive(){
-    release();offset=0;
+    release();offset=0;previewId++;
+    const token=generation;
     try{
-      if(!ac)prepare();
+      const ready=activate();
       silent=false;
-      if(ac.state!=='running')ac.resume().catch(()=>{if(live){silent=true;runStart=now()}});
+      ready?.catch(()=>{if(token===generation&&!silent)audioBlocked()});
       openVoices();
     }catch(e){silent=true}
     runStart=now()+.035;live=true;
@@ -279,7 +342,7 @@ const api={
     }
   },
   finishLive(s,split){
-    if(!live){this.setScore(s);return}
+    if(!live||silent){this.setScore(s);return}
     // The hand played a steady pulse. Match the first unplayed sixteenth
     // exactly, so applying the expressive ending never repeats a live note.
     runStart+=(split*60/s.bpm-s.toTime(split))/rate;
@@ -299,27 +362,32 @@ const api={
   },
   cancelLive(){if(live)release()},
   async play(){
-    if(waiting||playing||live)return;waiting=true;
+    if(waiting||playing||live)return;waiting=true;previewId++;
     const token=generation;
     try{
-      if(!ac)prepare();
-      if(ac.state!=='running')await ac.resume();
-      silent=ac.state!=='running';
-    }catch(e){silent=true}
-    if(token!==generation)return;
-    waiting=false;start();
+      const ready=activate();
+      if(ready)await ready;
+      if(token!==generation)return;
+      if(ac.state!=='running')throw Error('Audio interrupted');
+      silent=false;start();
+    }catch{
+      if(token===generation){waiting=false;audioBlocked()}
+    }
   },
   async preview(keys){
-    if(playing||!keys.length)return;
+    if(playing||waiting||live||!keys.length)return;
+    const id=++previewId;
     try{
-      if(!ac)prepare();
-      if(ac.state!=='running')await ac.resume();
-      if(playing)return;
+      const ready=activate();
+      if(ready)await ready;
+      if(id!==previewId)return;
+      if(ac.state!=='running')throw Error('Audio interrupted');
+      silent=false;
       const stamp=ac.currentTime+.012;
       for(const p of keys)strike(p,stamp,.225,.69,bus);
-    }catch(e){silent=true}
+    }catch{if(id===previewId)audioBlocked()}
   },
-  pause(){offset=position();release()},
+  pause(){previewId++;offset=position();release()},
   retime(s){
     if(live||!score)return;
     const beat=score.toBeat(position());
